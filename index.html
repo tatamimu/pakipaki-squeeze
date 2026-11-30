@@ -92,6 +92,9 @@ h1 .paki { color: var(--accent); }
 .seg input:checked + span { background: var(--ink); color: #fff; }
 .seg input:focus-visible + span { outline: 2px solid var(--accent); }
 
+/* holding a finger on the page (iPhone) must not start text selection or the copy menu */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
 /* stage */
 .stage {
   position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 100%;
@@ -102,6 +105,7 @@ canvas {
   display: block; width: 100%; height: 100%;
   touch-action: none; cursor: grab; outline: none;
   -webkit-tap-highlight-color: transparent; user-select: none;
+  -webkit-user-select: none; -webkit-touch-callout: none;
 }
 canvas:active { cursor: grabbing; }
 canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); border-radius: 26px; }
@@ -660,10 +664,29 @@ function naturalCup(original){
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       } catch (e) { actx = null; }
     }
-    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    if (actx && actx.state !== 'running') actx.resume().catch(() => {});
   }
-  function crackSound(strength = 1, kind = 'crack') {
+  // iPhone only lets sound start from a touch, and waking the audio takes a moment, so the very first paki
+  // used to be silent. Wake it on the first touch anywhere on the page with a silent blip.
+  const UNLOCK = ['touchend', 'pointerdown', 'click', 'keydown'];
+  // After the screen was turned off or the app was left, iPhone can keep the old audio stuck ("interrupted"),
+  // so on a touch while it isn't running, the audio is rebuilt fresh right inside that touch.
+  // (it can even claim to be running while silent, so the first touch after coming back always rebuilds it)
+  let audioWasHidden = false;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) audioWasHidden = true; });
+  function unlockAudio() {
+    if (muted) return;
+    if (actx && !audioWasHidden && actx.state === 'running') return;
+    if (actx && (audioWasHidden || actx.state === 'interrupted' || actx.state === 'closed')) { try { actx.close(); } catch (e) {} actx = null; }
+    audioWasHidden = false;
+    initAudio(); if (!actx) return;
+    const blip = actx.createBufferSource(); blip.buffer = actx.createBuffer(1, 1, 22050); blip.connect(actx.destination); blip.start(0);
+  }
+  UNLOCK.forEach(t => document.addEventListener(t, unlockAudio, true));
+  function crackSound(strength = 1, kind = 'crack', waited = false) {
     if (!actx || muted) return;
+    // still waking up: play it as soon as the audio is ready instead of losing it
+    if (actx.state !== 'running') { if (!waited) actx.resume().then(() => crackSound(strength, kind, true)).catch(() => {}); return; }
     const t0 = actx.currentTime + Math.random() * .01;
     const n = kind === 'crack' ? 2 + (Math.random() * 3 | 0) : kind === 'pop' ? 3 : 1;
     for (let j = 0; j < n; j++) {
@@ -695,8 +718,9 @@ function naturalCup(original){
     muchi: { dur: [.15, .1], filt: [1500, 600, 900, 1700], f: [430, 240, 260, 420], lfo: [34, 40], depth: [30, 18], gain: [.46, .3] },
   };
   let squishVoice = 'munyu';
-  function squishSound(kind) {
+  function squishSound(kind, waited = false) {
     if (!actx || muted) return;
+    if (actx.state !== 'running') { if (!waited) actx.resume().then(() => squishSound(kind, true)).catch(() => {}); return; }
     const press = kind === 'press';
     if (press) squishVoice = Math.random() < .5 ? 'munyu' : 'muchi';
     const v = SQUISH[squishVoice], k = press ? 0 : 1, t = actx.currentTime, dur = v.dur[k];
@@ -878,6 +902,9 @@ function naturalCup(original){
   cv.addEventListener('pointercancel', endPress);
   cv.addEventListener('lostpointercapture', endPress);
   cv.addEventListener('contextmenu', e => e.preventDefault());
+  // iPhone: a held finger would otherwise start the text-selection loupe; pointer events still fire
+  cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+  document.addEventListener('selectstart', e => e.preventDefault());
   cv.addEventListener('keydown', e => {
     if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
       e.preventDefault();
