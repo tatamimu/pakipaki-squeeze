@@ -1,0 +1,1411 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>パキパキスクイーズ</title>
+<meta name="theme-color" content="#FAEDF8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="パキパキ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<!-- Darumadrop One (SIL OFL 1.1, fonts/OFL.txt), bundled so it also works offline -->
+<link rel="stylesheet" href="fonts/darumadrop.css">
+<style>
+/* Layout: one centered column on a pink doodle sky — title, shape picker, the cream stage, then actions, (hidden) stats and the fortune card.
+   Single light look by design (from the Figma pass), so colours are set once here. */
+:root {
+  --bg: #FAEDF8;
+  --panel: #FAFAFE;
+  --ink: #3F3B4A;
+  --muted: #6F627D;
+  --line: #EDE4EE;
+  --track: #DED7E9;
+  --accent: #B04684;
+  --stage: #EDE2D2;
+  --chip-on: #E7D2B5;
+  --btn-recoat: #D7AED5;
+  --btn-sound: #F0EBE1;
+  --fortune: #F2E4F6;
+  --font-pop: "Darumadrop One", "Hiragino Maru Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-display: var(--font-pop);
+  --font-body: var(--font-pop);
+}
+html, body { min-height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body); font-weight: 500; font-size: 15px; line-height: 1.6;
+}
+[hidden] { display: none !important; }
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+body { position: relative; z-index: 0; }
+.wrap {
+  max-width: 480px; margin: 0 auto;
+  padding-inline: 16px; padding-block: 28px 48px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+header { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+h1 {
+  font-family: var(--font-pop); font-weight: 400; margin: 0;
+  font-size: clamp(28px, 8.4vw, 38px); letter-spacing: .04em; line-height: 1.15; color: var(--ink);
+  text-wrap: balance;
+}
+h1 .paki { color: var(--accent); }
+.tagline { margin: 0; color: var(--muted); font-family: var(--font-pop); font-size: 14px; letter-spacing: .06em; }
+
+/* shape picker */
+.group { display: flex; flex-direction: column; gap: 10px; }
+.group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.label { font-family: var(--font-pop); font-size: 13px; color: var(--ink); letter-spacing: .06em; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip-sets { display: flex; flex-direction: column; gap: 10px; }
+.chip-set { display: flex; align-items: flex-start; gap: 10px; }
+.set-label { flex: none; width: 4.6em; padding-top: 10px; white-space: nowrap; font-family: var(--font-pop); font-size: 13px; color: var(--ink); }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip span {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line);
+  background: var(--panel); font-family: var(--font-pop); font-size: 15px; color: var(--ink);
+  transition: background-color .15s, transform .15s;
+}
+.chip input:checked + span { background: var(--chip-on); border-color: var(--chip-on); }
+.chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip:hover input:not(:disabled) + span { transform: translateY(-1px); }
+.chip-sets.random .chip input:checked + span { background: var(--panel); border-color: var(--line); }
+
+.seg { display: inline-flex; border: 2px solid var(--line); border-radius: 999px; padding: 3px; background: var(--panel); }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: block; padding: 4px 16px; border-radius: 999px; font-family: var(--font-pop); font-size: 13px; color: var(--muted); }
+.seg input:checked + span { background: var(--ink); color: #fff; }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); }
+
+/* stage */
+.stage {
+  position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 100%;
+  background: var(--stage);
+  border: 2px solid var(--line); border-radius: 26px; overflow: hidden;
+}
+canvas {
+  display: block; width: 100%; height: 100%;
+  touch-action: none; cursor: grab; outline: none;
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+canvas:active { cursor: grabbing; }
+canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); border-radius: 26px; }
+.hint, .toast {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  background: var(--accent); color: #fff;
+  padding: 7px 18px; border-radius: 999px; font-family: var(--font-pop); font-size: 14px;
+  pointer-events: none; white-space: nowrap; transition: opacity .4s;
+}
+.hint { bottom: 22px; }
+.toast { top: 18px; }
+.done {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(255, 255, 255, .94); color: var(--ink);
+  padding: 6px 6px 6px 16px; border-radius: 999px; font-family: var(--font-pop); font-size: 12px;
+  white-space: nowrap; box-shadow: 0 2px 10px rgba(80, 40, 70, .12);
+}
+.done button { background: var(--accent); color: #fff; padding: 6px 14px; font-size: 12px; }
+
+/* buttons */
+button {
+  font-family: var(--font-pop); font-size: 15px; cursor: pointer; color: var(--ink);
+  padding: 10px 22px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .7);
+  background: var(--btn-sound); transition: transform .12s;
+}
+button:hover { transform: translateY(-1px); }
+button:active { transform: translateY(1px); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+#recoat { background: var(--btn-recoat); }
+#mute { background: var(--btn-sound); }
+
+/* stats */
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.stat {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 18px 16px; border-radius: 22px; background: var(--panel);
+  min-width: 0;
+}
+.stat .label { font-size: 17px; }
+.stat .value { font-family: var(--font-pop); font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.stat .value small { font-size: inherit; }
+.meter { height: 6px; border-radius: 6px; background: var(--track); overflow: hidden; margin-top: 4px; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+
+/* fortune */
+.fortune {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 22px 22px 24px; border-radius: 28px; background: var(--fortune);
+}
+.fortune .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: nowrap; }
+.fortune h2 { margin: 0; min-width: 0; font-family: var(--font-pop); font-weight: 400; font-size: clamp(18px, 5.4vw, 26px); color: var(--accent); letter-spacing: .04em; }
+.fortune .date { flex: none; font-family: var(--font-display); font-size: clamp(13px, 4vw, 17px); color: var(--muted); font-variant-numeric: tabular-nums; }
+.fortune #fIdle { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.f-text { margin: 0; font-family: var(--font-pop); font-size: 14px; color: var(--ink); }
+.f-rank { font-family: var(--font-pop); font-size: 44px; line-height: 1.1; color: var(--accent); letter-spacing: .06em; }
+.f-msg { margin: 0; font-size: 14px; }
+.f-lucky { margin: 0; font-family: var(--font-pop); font-size: 13px; color: var(--muted); }
+#fStart { background: var(--accent); color: #fff; border-color: transparent; padding: 12px 26px; }
+
+</style>
+
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <h1><span class="paki">パキパキ</span>スクイーズ</h1>
+    <p class="tagline">ろうのコーティングを、にぎってわろう</p>
+  </header>
+
+  <div class="group">
+    <div class="group-head">
+      <span class="label">かたち</span>
+      <div class="seg" role="radiogroup" aria-label="かたちのきめかた">
+        <label><input type="radio" name="mode" id="mode-pick" value="pick" checked><span>えらぶ</span></label>
+        <label><input type="radio" name="mode" id="mode-random" value="random"><span>ランダム</span></label>
+      </div>
+    </div>
+    <div class="chip-sets" id="shapes"></div>
+  </div>
+
+  <div class="stage">
+    <canvas id="stage" tabindex="0" aria-label="スクイーズ。おすと、ろうのコーティングがわれます。スペースキーでもにぎれます。"></canvas>
+    <div class="hint" id="hint">ぎゅっとおしてみて</div>
+    <div class="toast" id="toast" hidden></div>
+    <div class="done" id="done" hidden><span>つるつるになった</span><button id="recoat2" type="button">ぬりなおす</button></div>
+  </div>
+
+  <div class="actions">
+    <button id="recoat" type="button">ぬりなおす</button>
+    <button id="mute" type="button" aria-pressed="false">おと：オン</button>
+  </div>
+
+  <div class="stats" hidden>
+    <div class="stat"><span class="label">パキ</span><span class="value" id="sPaki">0<small>/10</small></span><div class="meter"><i id="mPaki"></i></div><span id="sPakiSub" hidden></span></div>
+    <div class="stat"><span class="label">ヒビ</span><span class="value" id="sCrack">0<small>%</small></span><div class="meter"><i id="mCrack"></i></div></div>
+    <div hidden><span id="sGone"></span><i id="mGone"></i></div>
+  </div>
+
+  <section class="fortune" id="fortune" aria-live="polite">
+    <div class="row"><h2>きょうのパキうらない</h2><span class="date" id="fDate"></span></div>
+    <div id="fIdle">
+      <p class="f-text">きょうのうんせいがわかるよ</p>
+      <button id="fStart" type="button">うらないスクイーズをはじめる</button>
+    </div>
+    <p class="f-text" id="fActive" hidden></p>
+    <div id="fDone" hidden>
+      <div class="f-rank" id="fRank"></div>
+      <p class="f-msg" id="fMsg"></p>
+      <p class="f-lucky">またあした、うらないにきてね。</p>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(() => {
+  const SQUEEZES = 15; // squeezes until the wax is fully off
+
+  const cv = document.getElementById('stage');
+  const ctx = cv.getContext('2d');
+  const lay = document.createElement('canvas');
+  const L = lay.getContext('2d');
+
+  // ---------- helpers ----------
+  const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const WHITE = [255, 255, 255], BLACK = [30, 20, 28], WAX = [246, 243, 236];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.random() * a.length | 0];
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('pakipaki-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('pakipaki-' + k, JSON.stringify(v)); } catch (e) {} },
+  };
+
+  function inPoly(x, y, poly) {
+    let ins = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+    }
+    return ins;
+  }
+  const area = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
+  function ellipsePoly(cx, cy, rx, ry, n = 90) {
+    const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p;
+  }
+  function rrectPoly(x0, y0, w, h, r) { // r = [tl, tr, br, bl]
+    const p = [];
+    const cs = [[x0 + w - r[1], y0 + r[1], r[1], -Math.PI / 2], [x0 + w - r[2], y0 + h - r[2], r[2], 0], [x0 + r[3], y0 + h - r[3], r[3], Math.PI / 2], [x0 + r[0], y0 + r[0], r[0], Math.PI]];
+    for (const [cx, cy, rr, a0] of cs) for (let i = 0; i <= 10; i++) { const a = a0 + i / 10 * Math.PI / 2; p.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+    return p;
+  }
+  function chaikin(p) {
+    const q = [];
+    for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; q.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); }
+    return q;
+  }
+  function toPath(poly, path = new Path2D(), dx = 0, dy = 0, s = 1) {
+    path.moveTo((poly[0][0] + dx) * s, (poly[0][1] + dy) * s);
+    for (let i = 1; i < poly.length; i++) path.lineTo((poly[i][0] + dx) * s, (poly[i][1] + dy) * s);
+    path.closePath(); return path;
+  }
+
+  // The approved cake is drawn live: no external cake or wax bitmap is loaded.
+  function makeCodeCake() {
+    return { polys: [ellipsePoly(0, .02, 1.04, 1.04, 144)], eyeY: .56, eyeX: .26 };
+  }
+  // the whole cake's poured wax coat (the cake itself is the il_wholecake image)
+  function drawCodeCake(c, px, wax) {
+    const disk = c.createRadialGradient(-.34,-.34,.05,0,.02,1.14);
+    disk.addColorStop(0,wax ? '#ffffff' : '#ffd4df');
+    disk.addColorStop(.62,wax ? '#f8f7f3' : '#efb6c6');
+    disk.addColorStop(1,wax ? '#d9d7d0' : '#cb91a5');
+    c.fillStyle=disk; c.fillRect(-1.2,-1.2,2.4,2.4);
+    if(wax) {
+      // Rounded poured coating obscures narrow valleys and detailed toppings.
+      for(let i=0;i<12;i++) {
+        const a=i*Math.PI/6, x=Math.cos(a)*.8, y=.02+Math.sin(a)*.8;
+        const shadow=c.createRadialGradient(x+.055,y+.075,0,x+.035,y+.055,.25);
+        shadow.addColorStop(0,'rgba(139,135,128,.12)');shadow.addColorStop(.58,'rgba(151,146,139,.06)');shadow.addColorStop(1,'rgba(151,146,139,0)');
+        c.fillStyle=shadow;c.fillRect(x-.3,y-.3,.65,.65);
+        const g=c.createRadialGradient(x-.045,y-.06,0,x,y,.28);
+        g.addColorStop(0,'rgba(255,255,253,.46)');
+        g.addColorStop(.48,'rgba(255,255,251,.19)');
+        g.addColorStop(1,'rgba(255,255,251,0)');
+        c.fillStyle=g;c.fillRect(x-.3,y-.3,.6,.6);
+      }
+      for(let i=0;i<6;i++) {
+        const a=i*Math.PI/3-.3,x=Math.cos(a)*.4,y=.02+Math.sin(a)*.4;
+        const shade=c.createRadialGradient(x+.04,y+.06,0,x,y,.31);
+        shade.addColorStop(0,'rgba(167,139,118,.14)');shade.addColorStop(1,'rgba(167,139,118,0)');
+        c.fillStyle=shade;c.fillRect(x-.32,y-.32,.64,.64);
+        const g=c.createRadialGradient(x-.05,y-.07,0,x,y,.27);
+        g.addColorStop(0,'rgba(237,177,183,.12)');g.addColorStop(.55,'rgba(255,251,241,.17)');
+        g.addColorStop(1,'rgba(255,251,241,0)');c.fillStyle=g;c.fillRect(x-.3,y-.3,.6,.6);
+      }
+      for(const b of waxThin) {
+        const g=c.createRadialGradient(b.x,b.y,0,b.x,b.y,b.r);
+        g.addColorStop(0,`rgba(230,171,181,${b.a*.11})`);g.addColorStop(1,'rgba(230,171,181,0)');
+        c.fillStyle=g;c.fillRect(b.x-b.r,b.y-b.r,b.r*2,b.r*2);
+      }
+    }
+  }
+  // ---------- colors ----------
+  // colour of the plain round fallback squishy (used only if the pictures fail to load)
+  const COLORS = [{ id: 'ichigo', name: 'いちご', hex: '#E59BAD' }];
+
+  // printed fortune: like the stamped logo on a shop squishy
+  function drawStamp(c, px, text, at = { x: 0, y: .08, s: 1 }) {
+    const ink = at.ink ? rgb(hex2rgb(at.ink), .82) : rgb(mix(col.body, BLACK, .5), .82);
+    c.save(); c.translate(at.x, at.y); c.scale(.01 * at.s, .01 * at.s);
+    if (at.ink) c.globalCompositeOperation = 'multiply'; // printed into the photo's surface
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink; c.strokeStyle = ink;
+    c.font = '700 13px "Darumadrop One", sans-serif';
+    c.fillText('きょうのパキうらない', 0, -50);
+    c.font = `${[0, 62, 56, 48, 40, 34][Math.min(5, text.length)]}px "Darumadrop One", sans-serif`;
+    const mt = c.measureText(text);
+    c.textBaseline = 'alphabetic';
+    c.fillText(text, 0, 4 + (mt.actualBoundingBoxAscent - mt.actualBoundingBoxDescent) / 2);
+    c.restore();
+  }
+
+  // ---------- shapes (local units, bottom at y = 1) ----------
+  const SHAPES = [
+    { id: 'round', name: 'まる', need: 0, make: () => ({ polys: [ellipsePoly(0, .07, 1.04, .93)], eyeY: .05, eyeX: .32 }) },
+    // drawn "realistic illustration" set, rendered to transparent PNGs
+    { id: 'i_wholecake', name: 'ホールケーキ', need: 0, img: 'sq/il_wholecake.png', set: 'illust' },
+    { id: 'i_milk', name: 'ミルクもち', need: 0, img: 'sq/il_milk.png', set: 'illust' },
+    { id: 'i_macaron', name: 'マカロン', need: 0, img: 'sq/il_macaron.png', set: 'illust', stamp: [.5, .4, .55, '#6E4FA3'] },
+    { id: 'i_melonpan', name: 'メロンパン', need: 0, img: 'sq/il_melonpan.png', set: 'illust' },
+    { id: 'i_choco', name: 'チョコ', need: 0, img: 'sq/il_choco.png', set: 'illust' },
+    { id: 'i_pancake', name: 'パンケーキ', need: 0, img: 'sq/il_pancake.png', set: 'illust' },
+    { id: 'i_nikuman', name: 'にくまん', need: 0, img: 'sq/il_nikuman.png', set: 'illust' },
+    { id: 'i_bread', name: 'しょくパン', need: 0, img: 'sq/il_bread.png', set: 'illust', stamp: [.5,.46,.55,'#86583C'] },
+    { id: 'i_blueberry', name: 'ブルーベリーケーキ', need: 0, img: 'sq/il_blueberry.png', set: 'illust' },
+    { id: 'i_popsicle', name: 'ぼうアイス', need: 0, img: 'sq/il_popsicle.png', set: 'illust' },
+
+    { id: 'i_waffle', name: 'ワッフル', need: 0, img: 'sq/il_waffle.png', set: 'illust' },
+  ];
+  // only the illustration set is offered
+  const VISIBLE = SHAPES.filter(s => s.set === 'illust');
+
+// Procedural matte squishies. No image assets or random surface pores.
+function makeSoftToy(id) {
+ const c=document.createElement('canvas');c.width=640;c.height=640;
+ const g=c.getContext('2d');
+ function dome(cx,cy,rx,ry,kind,base){
+  const out=g.createImageData(640,640),d=out.data;
+  const height=(x,y)=>{
+   const r=Math.hypot(x,y);if(r>=1)return 0;
+   let z=Math.sqrt(1-r*r)*.58;
+   if(kind==='melon'){
+    const u=(x+y)*.707,v=(x-y)*.707;
+    const groove=t=>Math.exp(-Math.pow(Math.sin((t+.08)*Math.PI/.46)/.19,2));
+    z-=.035*(groove(u)+groove(v))*Math.min(1,(1-r)*9);
+    z+=.032*Math.sin((u+.08)*Math.PI/.46)**2*Math.sin((v+.08)*Math.PI/.46)**2*Math.min(1,(1-r)*7);
+   }
+   if(kind==='plain'){ z+=.0035*Math.sin(x*48+y*9+Math.sin(y*13))*Math.sin(y*31)*Math.max(0,1-r*r); }
+   if(kind==='bun'){
+    const a=Math.atan2(y+.09,x),rr=Math.hypot(x,y+.09);
+    const fold=Math.pow((1+Math.cos(a*9+rr*2.3))/2,3);
+    z-=.095*fold*Math.exp(-Math.pow((rr-.39)/.32,2))*(1-Math.exp(-rr*rr/.035));
+    z+=.055*Math.exp(-rr*rr/.016);
+   }return z;
+  };
+  for(let py=Math.max(0,Math.floor(cy-ry));py<Math.min(640,cy+ry+1);py++)for(let px=Math.max(0,Math.floor(cx-rx));px<Math.min(640,cx+rx+1);px++){
+   const x=(px-cx)/rx,y=(py-cy)/ry,r=Math.hypot(x,y);if(r>=1)continue;
+   if(kind==='plain' && py>cy+ry*.68)continue;
+   const e=.003,z=height(x,y),nx=-(height(x+e,y)-height(x-e,y))/(2*e),ny=-(height(x,y+e)-height(x,y-e))/(2*e),norm=Math.hypot(nx,ny,1);
+   const light=Math.max(0,(-nx*.36-ny*.46+.81)/norm),shade=.70+.30*light;
+   const glow=5*Math.exp(-((x+.35)**2+(y+.38)**2)/.3);
+   const i=(py*640+px)*4;
+   for(let k=0;k<3;k++)d[i+k]=Math.min(255,base[k]*shade+glow);
+   d[i+3]=Math.min(255,(1-r)*Math.min(rx,ry)*255);
+  }g.putImageData(out,0,0);
+ }
+ if(id==='i_melonpan')dome(320,322,306,297,'melon',[255,225,166]);
+ else if(id==='i_nikuman')dome(320,323,305,296,'bun',[252,246,229]);
+ else {
+  // All parts are rounded moulded foam, including the striped cup.
+  const cup=new Path2D('M 105 310 Q 320 267 535 310 L 484 558 Q 476 609 320 618 Q 164 609 156 558 Z');
+  g.save();g.clip(cup);
+  const bg=g.createLinearGradient(100,0,540,0);bg.addColorStop(0,'#c1a5c9');bg.addColorStop(.35,'#efdbef');bg.addColorStop(.7,'#d6b6dc');bg.addColorStop(1,'#a989b8');g.fillStyle=bg;g.fillRect(80,260,480,370);
+  for(let i=0;i<7;i++){
+   const x=115+i*65;g.beginPath();g.moveTo(x,280);g.lineTo(x+29,280);g.lineTo(320+(x+29-320)*.77,635);g.lineTo(320+(x-320)*.77,635);g.closePath();g.fillStyle='#f1e6dc';g.fill();
+  }
+  const sh=g.createLinearGradient(80,0,550,0);sh.addColorStop(0,'rgba(69,39,68,.25)');sh.addColorStop(.35,'rgba(255,255,255,.13)');sh.addColorStop(.65,'rgba(255,255,255,0)');sh.addColorStop(1,'rgba(69,39,68,.24)');g.fillStyle=sh;g.fillRect(80,260,480,370);g.restore();
+  const rim=g.createLinearGradient(0,270,0,386);rim.addColorStop(0,'#fffae9');rim.addColorStop(.48,'#f3e8d1');rim.addColorStop(1,'#c6b699');g.fillStyle=rim;g.beginPath();g.ellipse(320,321,226,66,0,0,Math.PI*2);g.fill();
+  // Visible vanilla scoop underneath the mint, with soft broad folds.
+  const vanilla=g.createRadialGradient(265,292,10,320,328,222);vanilla.addColorStop(0,'#fff8e5');vanilla.addColorStop(.65,'#eee1c7');vanilla.addColorStop(1,'#cbb997');g.fillStyle=vanilla;g.beginPath();g.ellipse(320,318,216,87,0,0,Math.PI*2);g.fill();
+  for(let j=0;j<7;j++){g.beginPath();g.ellipse(172+j*48,356+Math.sin(j)*7,37,22,.15,0,Math.PI*2);g.fill();}
+  const scoop=document.createElement('canvas');scoop.width=scoop.height=640;
+  const saved=g.getImageData(0,0,640,640);dome(320,185,202,163,'plain',[174,222,202]);scoop.getContext('2d').drawImage(c,0,0);g.putImageData(saved,0,0);g.drawImage(scoop,0,0);
+  for(const [x,y,a,s]of [[237,95,-.3,21],[325,62,.15,23],[408,110,.4,24],[195,157,-.5,20],[289,147,-.2,24],[367,186,.6,25],[435,167,.1,19],[247,224,.3,20],[340,262,-.3,24]]){
+   g.save();g.translate(x,y);g.rotate(a);const ch=g.createLinearGradient(-s,-s,s,s);ch.addColorStop(0,'#91634e');ch.addColorStop(1,'#674435');g.fillStyle=ch;g.beginPath();g.roundRect(-s/2,-s/2,s,s,4);g.fill();g.restore();
+  }
+ }
+ return c;
+}
+
+function reshapeGridToy(id,original){
+ const c=document.createElement('canvas');c.width=640;c.height=id==='i_choco'?440:600;const g=c.getContext('2d'),ch=id==='i_choco';
+ const outer=new Path2D();outer.roundRect(18,18,604,c.height-36,ch?24:36);
+ g.save();g.clip(outer);
+ const base=g.createLinearGradient(0,0,80,c.height);base.addColorStop(0,ch?'#a77960':'#e6b266');base.addColorStop(.6,ch?'#80553f':'#cf934b');base.addColorStop(1,ch?'#56372c':'#9e6732');g.fillStyle=base;g.fillRect(0,0,640,c.height);
+ const cols=4,rows=ch?3:4,gap=ch?12:24,cw=(552-(cols-1)*gap)/cols,rh=(c.height-88-(rows-1)*gap)/rows;
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+  const xx=44+x*(cw+gap),yy=40+y*(rh+gap),cell=new Path2D();cell.roundRect(xx,yy,cw,rh,ch?9:12);
+  const shade=g.createLinearGradient(xx,yy,xx+cw*.25,yy+rh);shade.addColorStop(0,ch?'#bd8d73':'#8e5e2f');shade.addColorStop(.16,ch?'#a5765b':'#bd843f');shade.addColorStop(.78,ch?'#8b5b43':'#dcaa5c');shade.addColorStop(1,ch?'#62402f':'#f0c57e');g.fillStyle=shade;g.fill(cell);
+  if(ch){const face=new Path2D();face.roundRect(xx+9,yy+8,cw-18,rh-18,5);g.fillStyle='#99694f';g.fill(face);g.strokeStyle='rgba(250,203,164,.12)';g.lineWidth=1;g.stroke(face);}
+ }
+ // Preserve the original fine surface character, with new moulded geometry.
+ g.restore();return applyWrinkles(c,original,.3); // 30% of the original fine wrinkles (2026-10-06)
+}
+
+// Some phone browsers (older iOS Safari) ignore ctx.filter, which left the wrinkle detail at zero there.
+// Detect it once and fall back to three box blurs (close to the same 7px gaussian) done in JS.
+const CANVAS_BLUR=(()=>{try{const c=document.createElement('canvas');c.width=c.height=9;const x=c.getContext('2d');x.filter='blur(2px)';x.fillRect(4,4,1,1);return x.getImageData(2,4,1,1).data[3]>0;}catch(_){return false;}})();
+function boxBlur(d,w,h,radii){
+ const n=w*h,ch=[0,1,2,3].map(()=>new Float32Array(n)),tmp=new Float32Array(Math.max(w,h));
+ for(let i=0;i<n;i++){const a=d[i*4+3]/255;ch[3][i]=d[i*4+3];for(let k=0;k<3;k++)ch[k][i]=d[i*4+k]*a;}
+ const pass=(c,len,count,stride,step,rad)=>{const win=rad*2+1;for(let line=0;line<count;line++){const o=line*stride;let sum=0;
+  for(let i=-rad;i<=rad;i++)if(i>=0&&i<len)sum+=c[o+i*step];
+  for(let i=0;i<len;i++){tmp[i]=sum/win;const add=i+rad+1,sub=i-rad;if(add<len)sum+=c[o+add*step];if(sub>=0)sum-=c[o+sub*step];}
+  for(let i=0;i<len;i++)c[o+i*step]=tmp[i];}};
+ for(const rad of radii)for(const c of ch){pass(c,w,h,w,1,rad);pass(c,h,w,1,w,rad);}
+ for(let i=0;i<n;i++){const a=ch[3][i];d[i*4+3]=a;for(let k=0;k<3;k++)d[i*4+k]=a>0?ch[k][i]*255/a:0;}
+}
+function applyWrinkles(canvas,original,amount,minY=0,maxY=canvas.height,ignoreChocolate=false){
+ const w=canvas.width,h=canvas.height,raw=document.createElement('canvas'),soft=document.createElement('canvas');raw.width=soft.width=w;raw.height=soft.height=h;
+ const r=raw.getContext('2d'),s=soft.getContext('2d');r.drawImage(original,0,0,w,h);if(CANVAS_BLUR){s.filter='blur(7px)';s.drawImage(raw,0,0);}else{const im=r.getImageData(0,0,w,h);boxBlur(im.data,w,h,[7,7,6]);s.putImageData(im,0,0);}
+ const src=r.getImageData(0,0,w,h).data,low=s.getImageData(0,0,w,h).data,g=canvas.getContext('2d'),out=g.getImageData(0,0,w,h),d=out.data;
+ for(let i=minY*w*4;i<Math.min(d.length,maxY*w*4);i+=4){if(ignoreChocolate){let chip=false;const x=(i/4)%w,y=Math.floor(i/4/w);for(let oy=-14;oy<=14;oy+=7)for(let ox=-14;ox<=14;ox+=7){const xx=x+ox,yy=y+oy,j=(yy*w+xx)*4;if(xx>=0&&xx<w&&yy>=0&&yy<h&&src[j+3]>240&&src[j]>src[j+1]*1.12&&src[j+1]<145)chip=true;}if(chip)continue;}if(src[i+3]<240||low[i+3]<240||d[i+3]<240)continue;const detail=((src[i]-low[i])*.3+(src[i+1]-low[i+1])*.59+(src[i+2]-low[i+2])*.11)*amount;for(let k=0;k<3;k++)d[i+k]=Math.max(0,Math.min(255,d[i+k]+detail));}
+ g.putImageData(out,0,0);return canvas;
+}
+function reduceWrinkles(im,amount){const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return applyWrinkles(c,im,-amount);}
+function naturalCup(original){
+ const c=document.createElement('canvas');c.width=440;c.height=620;const g=c.getContext('2d');
+ // Retain the original scoops and their wrinkled material; rebuild only the cup.
+ const scoops=makeSoftToy('i_cupice');g.drawImage(scoops,90,0,460,405,0,0,440,330);
+ applyWrinkles(c,original,.8,0,330,true);
+ const cup=new Path2D('M 23 330 L 417 330 L 361 584 Q 354 608 220 612 Q 86 608 79 584 Z');g.save();g.clip(cup);
+ g.fillStyle='#e9dced';g.fillRect(0,320,440,300);
+ for(let i=0;i<8;i++){const x=20+i*52;g.beginPath();g.moveTo(x,330);g.lineTo(x+27,330);g.lineTo(220+(x+27-220)*.72,620);g.lineTo(220+(x-220)*.72,620);g.closePath();g.fillStyle='#b69bc7';g.fill();}
+ const sh=g.createLinearGradient(23,0,417,0);sh.addColorStop(0,'rgba(58,37,65,.24)');sh.addColorStop(.3,'rgba(255,255,255,.13)');sh.addColorStop(.7,'rgba(255,255,255,0)');sh.addColorStop(1,'rgba(58,37,65,.25)');g.fillStyle=sh;g.fillRect(0,320,440,300);g.restore();
+ // Cup stays smooth: do not transfer the scoop imprint onto its sides.
+ return c;
+}
+
+  const IMGS = {};
+  function loadImages() {
+    return Promise.all(VISIBLE.filter(s => s.img).map(s => new Promise(res => {
+      const im = new Image();
+      // share of the original fine wrinkles removed per toy (2026-10-06: popsicle/milk/bread 60%; macaron 60% less than its earlier 10% cut)
+      const WRINKLE_CUT = { i_wholecake: .1, i_macaron: .64, i_popsicle: .6, i_milk: .6, i_bread: .6 };
+      im.onload = () => { IMGS[s.id] = ['i_melonpan','i_nikuman'].includes(s.id)?applyWrinkles(makeSoftToy(s.id),im,.3):s.id==='i_cupice'?naturalCup(im):['i_choco','i_waffle'].includes(s.id)?reshapeGridToy(s.id,im):WRINKLE_CUT[s.id]?reduceWrinkles(im,WRINKLE_CUT[s.id]):im; res(); };
+      im.onerror = () => res();
+      im.src = s.img;
+    })));
+  }
+  // trace the outline by casting rays from the centre of the opaque area
+  function imageShape(meta) {
+    const im = IMGS[meta.id], iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    const c = document.createElement('canvas'); c.width = iw; c.height = ih;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const a = x.getImageData(0, 0, iw, ih).data;
+    const A = (px, py) => { px |= 0; py |= 0; return px < 0 || py < 0 || px >= iw || py >= ih ? 0 : a[(py * iw + px) * 4 + 3]; };
+    let cx = 0, cy = 0, n = 0, r = 0, g = 0, b = 0;
+    for (let py = 0; py < ih; py += 2) for (let px = 0; px < iw; px += 2) {
+      const i = (py * iw + px) * 4; if (a[i + 3] < 128) continue;
+      cx += px; cy += py; n++; r += a[i]; g += a[i + 1]; b += a[i + 2];
+    }
+    cx /= n; cy /= n;
+    const scale = Math.min(2.2 / iw, 2.0 / ih), w = iw * scale, h = ih * scale, x0 = -w / 2, y0 = 1 - h;
+    const maxR = Math.hypot(iw, ih), rays = [];
+    for (let k = 0; k < 180; k++) {
+      const ang = k / 180 * Math.PI * 2, dx = Math.cos(ang), dy = Math.sin(ang);
+      let rr = maxR; while (rr > 0 && A(cx + dx * rr, cy + dy * rr) < 128) rr -= 1;
+      rays.push(rr + Math.max(iw, ih) * .012); // wax wraps slightly over the edge
+    }
+    const poly = rays.map((rr, k) => {
+      const sm = (rays[(k + 179) % 180] + rr * 2 + rays[(k + 1) % 180]) / 4, ang = k / 180 * Math.PI * 2;
+      return [x0 + (cx + Math.cos(ang) * sm) * scale, y0 + (cy + Math.sin(ang) * sm) * scale];
+    });
+    const shp = { polys: [poly], img: im, box: [x0, y0, w, h], eyeY: y0 + h * .45, eyeX: w * .16, avg: [r / n, g / n, b / n].map(Math.round) };
+    if (meta.stamp) { const [u, v, s, ink] = meta.stamp; shp.stamp = { x: x0 + u * w, y: y0 + v * h, s, ink }; }
+    return shp;
+  }
+
+  let shape, shapePath, curShape = 'round';
+  function inside(x, y) {
+    if (!shape.polys.some(p => inPoly(x, y, p))) return false;
+    return !(shape.holes || []).some(p => inPoly(x, y, p));
+  }
+  function setShape(id) {
+    curShape = id;
+    const meta = SHAPES.find(s => s.id === id);
+    shape = meta.img && IMGS[id] ? imageShape(meta) : meta.make();
+    for (const p of shape.polys) if (area(p) < 0) p.reverse();
+    for (const p of shape.holes || []) if (area(p) > 0) p.reverse();
+    shapePath = new Path2D();
+    for (const p of shape.polys) toPath(p, shapePath);
+    for (const p of shape.holes || []) toPath(p, shapePath);
+  }
+
+  // ---------- wax flakes: Voronoi cells of mixed sizes with wobbly edges ----------
+  function clipHalf(poly, a, b) {
+    const nx = b[0] - a[0], ny = b[1] - a[1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const dp = (p[0] - mx) * nx + (p[1] - my) * ny, dq = (q[0] - mx) * nx + (q[1] - my) * ny;
+      if (dp <= 0) out.push(p);
+      if ((dp <= 0) !== (dq <= 0)) { const t = dp / (dp - dq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+    return out;
+  }
+  function valueNoise() {
+    const n = 6, g = [];
+    for (let i = 0; i < (n + 1) * (n + 1); i++) g.push(Math.random());
+    return (x, y) => {
+      const u = (x + 1.5) / 3 * n, v = (y + 1.5) / 3 * n;
+      const i = Math.max(0, Math.min(n - 1, Math.floor(u))), j = Math.max(0, Math.min(n - 1, Math.floor(v)));
+      let fu = u - i, fv = v - j; fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv);
+      const a = g[j * (n + 1) + i], b = g[j * (n + 1) + i + 1], c = g[(j + 1) * (n + 1) + i], d = g[(j + 1) * (n + 1) + i + 1];
+      return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv;
+    };
+  }
+
+  let flakes = [], blotches = [], waxThick = [], waxThin = [], drips = [];
+  function buildFlakes() {
+    const noise = valueNoise();
+    const seeds = [];
+    for (let t = 0; t < 7000 && seeds.length < 420; t++) {
+      const x = rand(-1.45, 1.45), y = rand(-1.45, 1.45);
+      const r = (.075 + .27 * Math.pow(noise(x, y), 1.8) * rand(.6, 1.3)) * 1.12;
+      let ok = true;
+      for (const s of seeds) if (Math.hypot(s[0] - x, s[1] - y) < (r + s[2]) * .5) { ok = false; break; }
+      if (ok) seeds.push([x, y, r]);
+    }
+    const ph = [rand(0, 7), rand(0, 7), rand(0, 7), rand(0, 7)];
+    const disp = (x, y) => [
+      .016 * (Math.sin(x * 23 + y * 13 + ph[0]) + .5 * Math.sin(x * -41 + y * 29 + ph[1])),
+      .016 * (Math.sin(x * 17 - y * 25 + ph[2]) + .5 * Math.sin(x * 37 + y * 43 + ph[3])),
+    ];
+    const cells = [];
+    for (const s of seeds) {
+      let poly = [[s[0] - .9, s[1] - .9], [s[0] + .9, s[1] - .9], [s[0] + .9, s[1] + .9], [s[0] - .9, s[1] + .9]];
+      for (const o of seeds) {
+        if (o === s || Math.abs(o[0] - s[0]) > 1.2 || Math.abs(o[1] - s[1]) > 1.2) continue;
+        poly = clipHalf(poly, s, o);
+      }
+      if (poly.length < 3) continue;
+      if (!inside(s[0], s[1]) && !poly.some(v => inside(v[0], v[1]))) continue;
+      cells.push({ s, poly });
+    }
+    flakes = cells.map(({ s, poly }) => {
+      const raw = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        const m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .04));
+        for (let j = 0; j < m; j++) {
+          const x = a[0] + (b[0] - a[0]) * j / m, y = a[1] + (b[1] - a[1]) * j / m;
+          const d = disp(x, y); raw.push([x + d[0], y + d[1]]);
+        }
+      }
+      const ins = raw.filter(v => inside(v[0], v[1]));
+      const src = inside(s[0], s[1]) ? [[s[0], s[1]], ...ins] : ins.length ? ins : poly;
+      let cx = 0, cy = 0; for (const v of src) { cx += v[0]; cy += v[1]; } cx /= src.length; cy /= src.length;
+      const smooth = chaikin(chaikin(raw));
+      return { poly, raw, smooth, cx, cy, r: s[2], vis: ins.length / raw.length, nb: [], rawPath: toPath(raw), smoothPath: toPath(smooth), state: 0, cracks: 0, alpha: 1, delay: 0, shade: 0, res: 0 };
+    });
+    for (let i = 0; i < flakes.length; i++) for (let j = i + 1; j < flakes.length; j++) {
+      const a = flakes[i], b = flakes[j];
+      if (Math.abs(a.cx - b.cx) > .9 || Math.abs(a.cy - b.cy) > .9) continue;
+      let hit = false;
+      for (const p of a.poly) { for (const q of b.poly) if (Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6) { hit = true; break; } if (hit) break; }
+      if (hit) { a.nb.push(b); b.nb.push(a); }
+    }
+    blotches = [];
+    for (let i = 0; i < 16; i++) blotches.push({ x: rand(-1.2, 1.2), y: rand(-1.1, 1), r: rand(.2, .6), a: rand(.06, .2), w: Math.random() < .7 });
+    waxThick = []; waxThin = []; drips = [];
+    for (let i = 0; i < 14; i++) waxThick.push({ x: rand(-1.2, 1.2), y: rand(-1.1, 1), r: rand(.15, .5), a: rand(.22, .48) });
+    for (let i = 0; i < 14; i++) waxThin.push({ x: rand(-1, 1), y: rand(-.9, .8), r: rand(.16, .38), a: rand(.12, .3) });
+    for (let i = 0; i < 9; i++) drips.push({ x: rand(-1.1, 1.1), y: rand(-1.1, -.1), len: rand(.35, 1), w: rand(.05, .14), a: rand(.22, .42) });
+  }
+
+  // ---------- squeeze progress ----------
+  let squeezeNo = 0, stepRate = 1, smooth = false, stamp = null;
+  let peelMs = 0, peelAcc = 0;
+  function recoat(animate) {
+    buildFlakes();
+    particles = []; k = 0; swell = 0; press.active = false; press.id = null;
+    particles.forEach(p => p.life = Math.max(p.life, 3.2));
+    squeezeNo = 0; gripOrder=[];gripPressure=0; peelQueue = []; crackQueue = []; smooth = false;
+    stamp = null;
+    if (fortune.active) { fortune.active = false; renderFortune(); } // switching squishy cancels a reading
+    updateStats(true);
+  }
+
+  // ---------- color ----------
+  let col = {}, curColor = 'ichigo';
+  function setColor(id) {
+    curColor = id;
+    const c = hex2rgb(COLORS.find(x => x.id === id).hex);
+    const wax = mix(c, WAX, .62);
+    col = {
+      body: c, bodyLight: mix(c, WHITE, .3), bodyDark: mix(c, BLACK, .14),
+      under: mix(wax, c, .35),
+      wax, waxLight: mix(wax, WHITE, .55), waxDark: mix(c, BLACK, .3), waxEdge: mix(wax, BLACK, .16),
+    };
+  }
+  // photo squishies: a neutral off-white wax, with crack lines and fallen chips tinted by the toy's own colour
+  function setImageColors(avg) {
+    const wax = [246, 242, 236];
+    col = {
+      body: avg, bodyLight: mix(avg, WHITE, .3), bodyDark: mix(avg, BLACK, .14),
+      under: mix(wax, avg, .4),
+      wax, waxLight: mix(wax, WHITE, .55), waxDark: mix(avg, BLACK, .45), waxEdge: mix(wax, BLACK, .14),
+    };
+  }
+
+  // ---------- textures ----------
+  function makeGrain(n, light, dark) {
+    const g = document.createElement('canvas'); g.width = g.height = 160;
+    const c = g.getContext('2d');
+    for (let i = 0; i < n; i++) {
+      const isLight = Math.random() < .65;
+      c.fillStyle = isLight ? `rgba(255,255,255,${rand(light[0], light[1])})` : `rgba(50,40,40,${rand(dark[0], dark[1])})`;
+      const s = rand(.6, 1.8); c.fillRect(Math.random() * 160, Math.random() * 160, s, s);
+    }
+    return g;
+  }
+  const waxGrain = L.createPattern(makeGrain(2600, [.1, .32], [.03, .07]), 'repeat');
+  const foamGrain = ctx.createPattern(makeGrain(2200, [.05, .14], [.025, .05]), 'repeat');
+
+  // ---------- sound ----------
+  let actx = null, master, noiseBuf, muted = false, lastSnd = 0;
+  function initAudio() {
+    if (!actx) {
+      try {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        master = actx.createGain(); master.gain.value = .55;
+        const comp = actx.createDynamicsCompressor();
+        master.connect(comp); comp.connect(actx.destination);
+        const len = Math.floor(actx.sampleRate * .12);
+        noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      } catch (e) { actx = null; }
+    }
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  }
+  function crackSound(strength = 1, kind = 'crack') {
+    if (!actx || muted) return;
+    const t0 = actx.currentTime + Math.random() * .01;
+    const n = kind === 'crack' ? 2 + (Math.random() * 3 | 0) : kind === 'pop' ? 3 : 1;
+    for (let j = 0; j < n; j++) {
+      const src = actx.createBufferSource(); src.buffer = noiseBuf;
+      src.playbackRate.value = rand(.7, 1.5);
+      const f = actx.createBiquadFilter(); f.type = 'bandpass';
+      f.frequency.value = kind === 'land' ? rand(4500, 7500) : kind === 'pop' ? rand(1600, 5000) : rand(2200, 7000);
+      f.Q.value = kind === 'land' ? 6 : rand(1.2, 4);
+      const g = actx.createGain();
+      const t = t0 + j * rand(.004, .016);
+      const amp = strength * (j ? rand(.25, .6) : rand(.7, 1));
+      const dur = kind === 'pop' ? rand(.02, .045) : rand(.008, .024);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(amp, t + .0006);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      src.connect(f); f.connect(g); g.connect(master);
+      src.start(t, Math.random() * .06, dur + .01);
+    }
+  }
+  function throttledSound(strength, kind) {
+    const now = performance.now();
+    if (now - lastSnd < 16) return;
+    lastSnd = now; crackSound(strength, kind);
+  }
+  // soft squish of bare foam, two voices picked at random: a low sagging "munyu" and a higher, tighter "muchi".
+  // Each is a rubbery tone that bends and wobbles, muffled like it's under a finger. Release reuses the press voice.
+  const SQUISH = {
+    munyu: { dur: [.26, .16], filt: [900, 320, 500, 1000], f: [260, 120, 140, 230], lfo: [22, 30], depth: [26, 14], gain: [.5, .32] },
+    muchi: { dur: [.15, .1], filt: [1500, 600, 900, 1700], f: [430, 240, 260, 420], lfo: [34, 40], depth: [30, 18], gain: [.46, .3] },
+  };
+  let squishVoice = 'munyu';
+  function squishSound(kind) {
+    if (!actx || muted) return;
+    const press = kind === 'press';
+    if (press) squishVoice = Math.random() < .5 ? 'munyu' : 'muchi';
+    const v = SQUISH[squishVoice], k = press ? 0 : 1, t = actx.currentTime, dur = v.dur[k];
+    const out = actx.createBiquadFilter(); out.type = 'lowpass'; out.Q.value = 6;
+    out.frequency.setValueAtTime(v.filt[k * 2], t); out.frequency.exponentialRampToValueAtTime(v.filt[k * 2 + 1], t + dur);
+    const g = actx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v.gain[k], t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    out.connect(g); g.connect(master);
+    const jitter = rand(.94, 1.06); // never exactly the same twice
+    for (const [type, mul, lvl] of [['triangle', 1, 1], ['sine', 2.02, .35]]) {
+      const o = actx.createOscillator(); o.type = type;
+      // press sags down, release springs back up
+      o.frequency.setValueAtTime(v.f[k * 2] * mul * jitter, t); o.frequency.exponentialRampToValueAtTime(v.f[k * 2 + 1] * mul * jitter, t + dur * .7);
+      const lfo = actx.createOscillator(), depth = actx.createGain();
+      lfo.frequency.value = v.lfo[k]; depth.gain.value = v.depth[k] * mul; // squishy wobble
+      lfo.connect(depth); depth.connect(o.frequency);
+      const og = actx.createGain(); og.gain.value = lvl;
+      o.connect(og); og.connect(out);
+      o.start(t); lfo.start(t); o.stop(t + dur + .02); lfo.stop(t + dur + .02);
+    }
+  }
+  function buzz() { try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} }
+
+  // ---------- state ----------
+  let W = 0, H = 0, DPR = 1, S = 100, CX = 0, CY = 0;
+  let k = 0, swell = 0;
+  const press = { active: false, id: null, x: 0, y: 0 };
+  let particles = [];
+  let lastLand = 0;
+  let mode = 'pick';
+
+  function resize() {
+    const r = cv.getBoundingClientRect();
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = r.width; H = r.height;
+    cv.width = lay.width = Math.max(1, Math.round(W * DPR));
+    cv.height = lay.height = Math.max(1, Math.round(H * DPR));
+    S = Math.min(W, H) * .33; CX = W / 2; CY = H * .46;
+  }
+  new ResizeObserver(resize).observe(cv);
+
+  // thin toys (choco/waffle) dent and spread half as much (2026-10-06)
+  const thinPress = () => ['i_choco', 'i_waffle'].includes(curShape) ? .5 : 1;
+  const squash = () => {
+    const kk = Math.max(0, Math.min(1, k));
+    // seen from above, a press makes the foam spread out a little all round (the dent itself is drawn in dent())
+    const spread = .11 * thinPress();
+    const sx = 1 + spread * kk, sy = 1 + spread * kk;
+    return { sx, sy, oy: CY - S * .1 * (sy - 1) };
+  };
+  const toLocal = (x, y) => { const { sx, sy, oy } = squash(); return [(x - CX) / (S * sx), (y - oy) / (S * sy)]; };
+  const toScreen = (x, y) => { const { sx, sy, oy } = squash(); return [CX + S * sx * x, oy + S * sy * y]; };
+
+  // ---------- one squeeze = one paki ----------
+  // Only the pressed spot and its surroundings crack and fall. Presses on bare squishy don't count.
+  // The amount per paki is fixed so the wax is always fully off on the 10th paki.
+  let peelQueue = [], crackQueue = [], pressLX = 0, pressLY = 0;
+  let gripOrder = [], gripBase = 0, gripMax = 0, gripScheduled = 0, gripStarted = 0, gripPressure = 0, gripStrength = 0;
+  function extendGrip(strength) {
+    if (!gripOrder.length) return;
+    gripStrength=Math.max(gripStrength,strength);
+    const desired=Math.round(gripBase+(gripMax-gripBase)*gripStrength);
+    for(let i=gripScheduled;i<desired;i++) { const f=gripOrder[i];if(f && f.state!==2 && !peelQueue.includes(f)){peelQueue.push(f);crackQueue.push(f);} }
+    gripScheduled=Math.max(gripScheduled,desired);
+  }
+  function squeeze() {
+    if (!flakes.length || flakes.some(f => f.alpha < 1)) return;
+    const live = flakes.filter(f => f.state !== 2);
+    if (!live.length) { squishSound('press'); return; } // bare squishy: just a soft squish
+    let [lx, ly] = toLocal(press.x, press.y);
+    let hit = flakes.find(f => f.state !== 2 && inPoly(lx, ly, f.raw));
+    if (!hit) {
+      // forgiving aim: a press a little off the remaining wax still snaps to the nearest piece
+      let best = null, bd = squeezeNo >= SQUEEZES - 1 ? Infinity : .42;
+      for (const f of live) { const d = Math.hypot(f.cx - lx, f.cy - ly) - f.r * .5; if (d < bd) { bd = d; best = f; } }
+      if (!best) return; // clearly on bare squishy or off the toy: no sound, no count
+      hit = best; lx = best.cx; ly = best.cy;
+    }
+    pressLX = lx; pressLY = ly;
+    squeezeNo++;
+    const N = flakes.length;
+
+    const pending=new Set(peelQueue.filter(f=>f.state!==2));
+    const available=live.filter(f=>!pending.has(f));
+    const cap=Math.max(0,Math.floor(N*Math.min(1,squeezeNo/10))-(N-available.length));
+    const P=Math.min(available.length,cap,Math.ceil(N/15));
+    const order = available.map(f => [f, f === hit ? -1 : Math.hypot(f.cx - lx, f.cy - ly) * rand(.85, 1.15)])
+      .sort((a, b) => a[1] - b[1]).map(a => a[0]);
+    gripOrder=order;gripBase=P;gripMax=Math.min(available.length,cap,Math.ceil(N/10));gripScheduled=P;gripStrength=0;
+    peelQueue.push(...order.slice(0,P));
+    // a ring of cracks around the hole stays behind
+    crackQueue.push(...order.slice(0, P + Math.ceil(P * .3) + 3));
+    stepRate = Math.max(1, Math.ceil(crackQueue.length / 4));
+    peelMs = Math.min(squeezeNo >= SQUEEZES ? 1100 : 750, 300 + P * 6) / Math.max(1,P);
+    peelAcc = .4;
+    for (const f of crackQueue) if (f.state === 1) f.cracks = Math.min(3, f.cracks + 1);
+    buzz();
+    crackSound(1.1, 'crack');
+  }
+
+  function crackNext() {
+    const f = crackQueue.shift();
+    if (!f || f.state !== 0) return;
+    f.state = 1; f.cracks = 1; f.shade = rand(-1, 1);
+    throttledSound(rand(.5, 1), 'crack');
+  }
+
+  function peelNext() {
+    let f;
+    do { f = peelQueue.shift(); } while (f && f.state === 2);
+    if (!f) return;
+    const want = 1 + Math.floor(gripStrength*3) + (Math.random()*2|0);
+    const group = [f]; f.state = 2;
+    for (let gi = 0; gi < group.length && group.length < want; gi++) {
+      for (const n of group[gi].nb) {
+        if (group.length >= want) break;
+        const qi = peelQueue.indexOf(n);
+        if (qi < 0 || n.state === 2) continue;
+        peelQueue.splice(qi, 1); n.state = 2; group.push(n);
+      }
+    }
+
+    for (const piece of group) piece.peelAge = .18;
+    spawnChunk(group, pressLX, pressLY);
+    throttledSound(Math.min(1.3, .8 + group.length * .1), 'pop');
+    if (flakes.every(o => o.state === 2)) finishSmooth();
+  }
+
+  function finishSmooth() {
+    smooth = true; peelQueue = []; crackQueue = [];
+    setTimeout(onSmooth, 350);
+  }
+
+  function spawnChunk(group, lx, ly) {
+    let cx = 0, cy = 0; for (const g of group) { cx += g.cx; cy += g.cy; } cx /= group.length; cy /= group.length;
+    const path = new Path2D();
+    for (const g of group) toPath(g.smooth, path, -cx, -cy, .97);
+    if (particles.length > 220) particles.splice(0, particles.length - 220);
+    const [x, y] = toScreen(cx, cy);
+    const dx = cx - lx, dy = cy - ly, d = Math.hypot(dx, dy) || 1;
+    const heavy = 1 / Math.sqrt(group.length);
+    const film = true;
+    particles.push({
+      path, x, y, vx: film ? rand(-.35,.35) : (dx / d * rand(1.2, 3.8) + rand(-1, 1)) * heavy,
+      vy: film ? rand(.35,.8) : rand(-5.5, -2) * (.6 + .4 * heavy),
+      r: 0, vr: rand(-.18, .18) * heavy, flip: rand(0, Math.PI * 2), vflip: rand(-.25, .25),
+      film, layers: 2 + (Math.random() * 2 | 0),
+      life: film ? -.04 : 0, floor: CY + S * (1.05 + rand(0, .18)), landed: false, shade: rand(-1, 1),
+    });
+  }
+
+  // ---------- input ----------
+  const hint = document.getElementById('hint');
+  function setPressPos(e) {
+    const r = cv.getBoundingClientRect();
+    press.x = e.clientX - r.left; press.y = e.clientY - r.top;
+  }
+  function startPress() {
+    if (press.active || !inside(...toLocal(press.x, press.y))) return;
+    initAudio();
+    press.active = true;gripStarted=performance.now();gripOrder=[];gripStrength=0;
+    hint.style.opacity = '0';
+    squeeze();
+  }
+  function endPressCommon() {
+    if(press.active)extendGrip(Math.max(gripPressure,Math.min(1,(performance.now()-gripStarted)/650)));
+    if (press.active && smooth) squishSound('release');
+    press.active = false; press.id = null;
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (press.active) return;
+    press.id = e.pointerId;gripPressure=e.pointerType==='pen'?e.pressure:0;
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    setPressPos(e); startPress();
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => { if (press.active && e.pointerId === press.id) { setPressPos(e);if(e.pointerType==='pen')gripPressure=Math.max(gripPressure,e.pressure); } });
+  const endPress = e => { if (e.pointerId === press.id) endPressCommon(); };
+  cv.addEventListener('pointerup', endPress);
+  cv.addEventListener('pointercancel', endPress);
+  cv.addEventListener('lostpointercapture', endPress);
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('keydown', e => {
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
+      e.preventDefault();
+      const remaining = flakes.filter(f => f.state !== 2);
+      const aim = remaining.length ? pick(remaining) : null;
+      const [x, y] = aim ? toScreen(aim.cx, aim.cy) : toScreen(rand(-.5, .5), rand(-.3, .6));
+      gripPressure=0;press.x = x; press.y = y; startPress();
+    }
+  });
+  cv.addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'Enter') endPressCommon(); });
+  cv.addEventListener('blur', endPressCommon);
+
+  // ---------- options UI ----------
+  const el = id => document.getElementById(id);
+  const shapesBox = el('shapes');
+  function renderShapeChips() {
+    const chip = s => `<label class="chip"><input type="radio" name="shape" id="sh-${s.id}" value="${s.id}"${s.id === curShape ? ' checked' : ''}><span>${s.name}</span></label>`;
+    const sets = [['', VISIBLE]];
+    shapesBox.innerHTML = sets.filter(([, list]) => list.length)
+      .map(([label, list]) => `<div class="chip-set">${label ? `<span class="set-label">${label}</span>` : ''}<div class="chips">${list.map(chip).join('')}</div></div>`).join('');
+    shapesBox.classList.toggle('random', mode === 'random');
+  }
+  function chooseShape(id) {
+    setShape(id);
+    if (shape.img) setImageColors(shape.avg);
+    const r = el('sh-' + id); if (r) r.checked = true;
+    recoat(true);
+  }
+  function randomize() {
+    const others = VISIBLE.filter(s => s.id !== curShape);
+    chooseShape(pick(others.length ? others : VISIBLE).id);
+  }
+  function setMode(m) {
+    mode = m;
+    el('mode-' + m).checked = true;
+    shapesBox.classList.toggle('random', m === 'random');
+    el('recoat').textContent = m === 'random' ? 'つぎのスクイーズ' : 'ぬりなおす';
+    el('recoat2').textContent = m === 'random' ? 'つぎへ' : 'ぬりなおす';
+  }
+  shapesBox.addEventListener('change', e => { setMode('pick'); chooseShape(e.target.value); });
+  document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener('change', e => {
+    setMode(e.target.value);
+    if (mode === 'random') randomize();
+  }));
+  const next = () => mode === 'random' ? randomize() : recoat(true);
+  el('recoat').addEventListener('click', next);
+  el('recoat2').addEventListener('click', next);
+  const muteBtn = el('mute');
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.setAttribute('aria-pressed', String(muted));
+    muteBtn.textContent = muted ? 'おと：オフ' : 'おと：オン';
+    if (!muted) initAudio();
+  });
+
+  // ---------- stats (panel hidden; still drives the "done" banner) ----------
+  let lastStatKey = '', toastTimer = 0;
+  function showToast(text) {
+    const t = el('toast'); t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
+  }
+  function updateStats(force) {
+    let vis = 0, cr = 0, gone = 0;
+    for (const f of flakes) { vis++; if (f.state === 1) cr++; if (f.state === 2) gone++; }
+    const live = vis - gone;
+    const crP = live ? Math.round(cr / live * 100) : 0;
+    const goneP = gone === vis ? 100 : Math.min(99, Math.round(gone / vis * 100));
+    const key = squeezeNo + '|' + crP + '|' + goneP + '|' + smooth;
+    if (!force && key === lastStatKey) return;
+    lastStatKey = key;
+    el('sPaki').innerHTML = Math.min(squeezeNo, SQUEEZES) + '<small>/' + SQUEEZES + '</small>';
+    el('sPakiSub').textContent = smooth ? 'つるつる' : squeezeNo === 0 ? 'にぎってスタート' : 'あと ' + Math.max(1, SQUEEZES - squeezeNo) + 'パキ';
+    el('mPaki').style.width = Math.min(100, squeezeNo / SQUEEZES * 100) + '%';
+    el('sCrack').innerHTML = crP + '<small>%</small>';
+    el('sGone').innerHTML = goneP + '<small>%</small>';
+    el('mCrack').style.width = crP + '%';
+    el('mGone').style.width = goneP + '%';
+    el('done').hidden = !smooth;
+    if (fortune.active) renderFortune();
+
+  }
+
+  // ---------- today's paki fortune ----------
+  const RANKS = [['だいきち', 12], ['ちゅうきち', 22], ['しょうきち', 24], ['きち', 24], ['すえきち', 18]];
+  const MESSAGES = {
+    'だいきち': ['なにをやってもうまくいくひ。きになっていたことに、ちょうせんしてみて。', 'うれしいおしらせがとどきそう。えがおでいると、もっといいことがあるよ。'],
+    'ちゅうきち': ['コツコツがんばったことが、みのるひ。ちいさなごほうびをよういしよう。', 'おしゃべりのなかに、ラッキーのヒントがありそう。'],
+    'しょうきち': ['ちいさなしあわせが、みつかるひ。いつもとちがうみちを、あるいてみて。', 'あわてずひといきつくと、いいながれがやってくるよ。'],
+    'きち': ['おだやかにすごせるひ。すきなおやつで、きぶんをあげよう。', 'ていねいにすごすと、あとでいいことがありそう。'],
+    'すえきち': ['うんきはゆっくり、うわむき。ゆうがたから、いいことがあるかも。', 'きょうはのんびりがせいかい。はやめにねると、あしたがいいひに。'],
+  };
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  const fortune = { active: false };
+  function renderFortune() {
+    const d = new Date();
+    el('fDate').textContent = `${d.getMonth() + 1}がつ${d.getDate()}にち`;
+    const saved = store.get('fortune', null);
+    const done = saved && saved.date === today();
+    el('fIdle').hidden = done || fortune.active;
+    el('fActive').hidden = !fortune.active;
+    el('fDone').hidden = !done;
+    if (fortune.active) el('fActive').textContent = squeezeNo === 0 ? 'スクイーズをにぎってスタート。10〜15かいにぎるとうんせいがわかるよ。' : 'うらないちゅう… ろうをはがしてね';
+    if (done) {
+      el('fRank').textContent = saved.rank;
+      el('fMsg').textContent = saved.msg;
+    }
+  }
+  // the result is printed on the squishy itself and shows through as the wax comes off
+  function startFortune() {
+    let r = Math.random() * RANKS.reduce((s, x) => s + x[1], 0), rank = RANKS[0][0];
+    for (const [name, w] of RANKS) { if ((r -= w) < 0) { rank = name; break; } }
+    setMode('pick');
+    // printed on the plain top of the macaron; falls back to the drawn round squishy
+    const previous=store.get('fortuneShape','i_bread');
+    const next=previous==='i_macaron'?'i_bread':'i_macaron';
+    if (IMGS[next]) { chooseShape(next);store.set('fortuneShape',next); }
+    else { setColor('ichigo'); chooseShape('round'); }
+    fortune.active = true;
+    fortune.rank = rank;
+    stamp = rank;
+    renderFortune();
+    hint.textContent = 'うらないスクイーズをにぎってね'; hint.style.opacity = '1';
+  }
+  function onSmooth() {
+    if (!fortune.active) return;
+    fortune.active = false;
+    const rank = fortune.rank;
+    store.set('fortune', { date: today(), rank, msg: pick(MESSAGES[rank]) });
+    renderFortune();
+    showToast('きょうのうんせいは「' + rank + '」');
+    el('fortune').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  el('fStart').addEventListener('click', startFortune);
+
+  // ---------- render ----------
+  // inner shading that follows any outline: soft occlusion at the rim, light from top-left
+  function pillow(c, px, strength) {
+    for (let i = 1; i <= 5; i++) {
+      c.strokeStyle = `rgba(20,10,20,${.016 * strength})`; c.lineWidth = i * .09; c.stroke(shapePath);
+    }
+    c.save(); c.translate(.07, .09);
+    for (let i = 1; i <= 4; i++) { c.strokeStyle = `rgba(255,255,255,${.035 * strength})`; c.lineWidth = i * .07; c.stroke(shapePath); }
+    c.restore();
+    c.save(); c.translate(-.05, -.06);
+    for (let i = 1; i <= 4; i++) { c.strokeStyle = `rgba(20,10,20,${.018 * strength})`; c.lineWidth = i * .06; c.stroke(shapePath); }
+    c.restore();
+  }
+
+  // round, puffy fill: light pools near the upper middle and rolls off softly toward every edge
+  function puff(c, light, base, dark) {
+    const g = c.createRadialGradient(-.18, -.3, .05, 0, .05, 1.45);
+    g.addColorStop(0, rgb(light)); g.addColorStop(.45, rgb(mix(light, base, .6))); g.addColorStop(.8, rgb(base)); g.addColorStop(1, rgb(dark));
+    c.fillStyle = g; c.fillRect(-2, -2, 4, 4);
+  }
+  // matte "mochi" light: a big soft glow up top and a gentle weight shadow at the bottom
+  function puffLight(c) {
+    let g = c.createRadialGradient(-.25, -.42, 0, -.25, -.42, .75);
+    g.addColorStop(0, 'rgba(255,255,255,.26)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(-2, -2, 4, 4);
+    g = c.createLinearGradient(0, .45, 0, 1.05);
+    g.addColorStop(0, 'rgba(60,30,40,0)'); g.addColorStop(1, 'rgba(60,30,40,.1)');
+    c.fillStyle = g; c.fillRect(-2, -2, 4, 4);
+  }
+
+  function drawTable() {
+    const g = ctx.createRadialGradient(W * .4, H * .25, 0, W * .5, H * .5, Math.max(W, H) * .85);
+    g.addColorStop(0, '#EDE2D2'); g.addColorStop(1, '#EDE2D2');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+
+  function draw() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawTable();
+    const { sx, sy, oy } = squash();
+    const T = [DPR * S * sx, 0, 0, DPR * S * sy, DPR * CX, DPR * oy];
+    const px = 1 / S;
+
+    drawParticles(true);
+
+    if (shape.img) {
+      // the photo is the squishy itself
+      ctx.save();
+      ctx.setTransform(...T);
+      ctx.drawImage(shape.img, ...shape.box);
+      {
+        // A faint softened overlay in a few patches preserves the original relief.
+        ctx.save(); ctx.clip(shapePath); ctx.beginPath();
+        for (const [x,y,rx,ry] of [[-.38,-.3,.24,.16],[.33,.18,.19,.27],[-.12,.58,.23,.13]])
+          { ctx.moveTo(x+rx,y); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); }
+        ctx.clip(); ctx.globalAlpha=.38; ctx.filter='blur(0.8px)';
+        ctx.drawImage(shape.img,...shape.box); ctx.restore();
+      }
+      if (stamp && shape.stamp) { ctx.clip(shapePath); drawStamp(ctx, px, stamp, shape.stamp); }
+      ctx.restore();
+    } else {
+    // soft, hand-drawn edge: a faint halo just outside the outline (the body covers the inner half)
+    ctx.save();
+    ctx.setTransform(...T);
+    const waxShare = flakes.length ? flakes.filter(f => f.state !== 2).length / flakes.length : 0;
+    const edgeCol = mix(col.body, col.wax, waxShare);
+    ctx.lineJoin = 'round';
+    for (let i = 4; i >= 1; i--) { ctx.strokeStyle = rgb(edgeCol, .1); ctx.lineWidth = i * 2.4 * px; ctx.stroke(shapePath); }
+    ctx.restore();
+
+    // squishy body: plump, matte, mochi-soft
+    ctx.save();
+    ctx.setTransform(...T);
+    ctx.clip(shapePath);
+    {
+    puff(ctx, col.bodyLight, col.body, col.bodyDark);
+    if (shape.decor) shape.decor(ctx, px, 'body');
+    if (stamp) drawStamp(ctx, px, stamp);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = foamGrain; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+    puffLight(ctx);
+    pillow(ctx, px, .8);
+    }
+    ctx.restore();
+    }
+
+    // wax layer
+    const anyWax = flakes.some(f => f.state !== 2);
+    if (anyWax) {
+      L.setTransform(1, 0, 0, 1, 0, 0);
+      L.globalCompositeOperation = 'source-over'; L.globalAlpha = 1;
+      L.clearRect(0, 0, lay.width, lay.height);
+      L.save();
+      L.setTransform(...T);
+      L.clip(shapePath);
+      if (curShape === 'i_wholecake') {
+        drawCodeCake(L,px,true);
+        L.globalCompositeOperation='destination-out';
+        for(const b of waxThin) {
+          const g=L.createRadialGradient(b.x,b.y,0,b.x,b.y,b.r*1.3);
+          g.addColorStop(0,`rgba(0,0,0,${.06+b.a*.6})`);g.addColorStop(1,'rgba(0,0,0,0)');
+          L.fillStyle=g;L.fillRect(b.x-b.r*1.3,b.y-b.r*1.3,b.r*2.6,b.r*2.6);
+        }
+        L.globalCompositeOperation='source-over';
+      } else if (shape.img) {
+        // dipped wax: solid where it wraps over the edge, translucent over the photo, never perfectly even
+        L.fillStyle = rgb(col.wax); L.fillRect(-3, -3, 6, 6);
+        L.drawImage(shape.img, ...shape.box);
+        L.fillStyle = 'rgba(250,249,246,.86)'; L.fillRect(-3, -3, 6, 6);
+        for (const b of waxThick) {
+          const g = L.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+          g.addColorStop(0, rgb(col.wax, b.a)); g.addColorStop(1, rgb(col.wax, 0));
+          L.fillStyle = g; L.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+        }
+        for (const d of drips) {
+          const g = L.createLinearGradient(0, d.y, 0, d.y + d.len);
+          g.addColorStop(0, rgb(col.wax, 0)); g.addColorStop(.25, rgb(col.wax, d.a)); g.addColorStop(1, rgb(col.wax, d.a * .4));
+          L.fillStyle = g; L.beginPath(); L.roundRect(d.x - d.w / 2, d.y, d.w, d.len, d.w / 2); L.fill();
+        }
+        const pool = L.createLinearGradient(0, .45, 0, 1.05);
+        pool.addColorStop(0, rgb(col.wax, 0)); pool.addColorStop(1, rgb(col.wax, .3));
+        L.fillStyle = pool; L.fillRect(-3, .45, 6, .7);
+        // thin spots where more of the toy shows through
+        L.globalCompositeOperation = 'destination-out';
+        for (const b of waxThin) {
+          const g = L.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r*1.3);
+          g.addColorStop(0, `rgba(0,0,0,${.06+b.a*.6})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+          L.fillStyle = g; L.fillRect(b.x - b.r*1.3, b.y - b.r*1.3, b.r * 2.6, b.r * 2.6);
+        }
+        L.globalCompositeOperation = 'source-over';
+        // the wax rim is thicker and lighter where it rolls over the edge
+        L.strokeStyle = 'rgba(255,253,248,.45)'; L.lineWidth = 9 * px; L.stroke(shapePath);
+      } else puff(L, col.waxLight, col.wax, col.waxEdge);
+      for (const b of blotches) {
+        const g = L.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+        const subtle = .3;
+        g.addColorStop(0, b.w ? `rgba(255,255,255,${b.a * subtle})` : rgb(col.waxEdge, b.a * .6 * subtle));
+        g.addColorStop(1, b.w ? 'rgba(255,255,255,0)' : rgb(col.waxEdge, 0));
+        L.fillStyle = g; L.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+      }
+      if (curShape !== 'i_wholecake') {
+        L.save(); L.setTransform(1, 0, 0, 1, 0, 0); L.globalAlpha = .3; L.fillStyle = waxGrain; L.fillRect(0, 0, lay.width, lay.height); L.restore();
+      }
+      if (!shape.img && curShape !== 'i_wholecake') {
+        if (shape.decor) shape.decor(L, px, 'wax');
+        pillow(L, px, .7);
+        puffLight(L);
+      }
+
+      if(fortune.active){L.globalCompositeOperation='source-over';const cover=L.createRadialGradient(-.3,-.4,.05,0,0,1.55);cover.addColorStop(0,'#fffef9');cover.addColorStop(.65,'#f2efe6');cover.addColorStop(1,'#d9d5c9');L.fillStyle=cover;L.fillRect(-3,-3,6,6);}
+      const cracks = new Path2D(), deep = new Path2D(), cut = new Path2D(), freshCut = [];
+      for (const f of flakes) {
+        if (f.peelAge !== undefined && f.peelAge < .26) { freshCut.push(f); continue; }
+        if (f.alpha < 1) { freshCut.push(f); continue; }
+        if (f.state === 1) { cracks.addPath(f.rawPath); if (f.cracks >= 2) deep.addPath(f.rawPath); }
+        else if (f.state === 2) cut.addPath(f.rawPath);
+      }
+      L.lineJoin = 'round'; L.lineCap = 'round';
+      L.strokeStyle = rgb(col.waxDark, .16); L.lineWidth = 1.1 * px; L.stroke(cracks);
+      L.strokeStyle = rgb(col.waxDark, .22); L.lineWidth = 1.8 * px; L.stroke(deep);
+      L.save(); L.translate(-.7 * px, -.7 * px);
+      L.strokeStyle = 'rgba(255,255,255,.55)'; L.lineWidth = .9 * px; L.stroke(cracks);
+      L.restore();
+
+      // erase with a fully opaque ink, otherwise destination-out only removes as much as the last (faint) fill colour
+      L.globalCompositeOperation = 'destination-out';
+      L.fillStyle = '#000'; L.strokeStyle = '#000';
+      L.fill(cut); L.lineWidth = 3 * px; L.stroke(cut);
+      for (const f of freshCut) {
+        L.globalAlpha = f.peelAge !== undefined ? Math.min(1, f.peelAge / .26) : 1 - f.alpha;
+        L.fill(f.rawPath); L.lineWidth = .8 * px; L.stroke(f.rawPath);
+      }
+      L.globalAlpha = 1;
+      // thin light rim on the broken edge of the wax (nothing is left inside the hole)
+      L.globalCompositeOperation = 'source-atop';
+      L.strokeStyle = 'rgba(255,255,255,.45)'; L.lineWidth = .65 * px; L.stroke(cut);
+      {
+        // Staggered hairline lips read as laminated thin film, never a solid slab.
+        for (let layer = 1; layer <= 3; layer++) {
+          L.save(); L.translate(-layer * .65 * px, -layer * .9 * px);
+          L.strokeStyle = layer % 2 ? 'rgba(255,253,246,.55)' : 'rgba(172,151,126,.18)';
+          L.lineWidth = .45 * px; L.stroke(cut); L.restore();
+        }
+      }
+      const sh = L.createLinearGradient(-.9, -.9, -.1, -.1);
+      sh.addColorStop(0, 'rgba(255,255,255,.12)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+      L.fillStyle = sh; L.fillRect(-2, -2, 4, 4);
+      L.restore();
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.shadowColor = 'rgba(40,20,30,.1)'; ctx.shadowBlur = 1.5 * DPR; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = .6 * DPR;
+      ctx.drawImage(lay, 0, 0);
+      ctx.restore();
+    }
+
+    dent(T);
+    drawParticles(false);
+  }
+
+  // ---------- press dent: pinch the toy in toward the finger and shade the hollow ----------
+  // The frame so far is copied, then redrawn in shrinking rings that are each scaled a little more toward
+  // the press point, so the surface (and the outline, near an edge) is pulled in around the finger.
+  const snap = document.createElement('canvas'), snapCtx = snap.getContext('2d');
+  let dentX = 0, dentY = 0;
+  // Warp small image triangles together, rather than stacking concentric resized copies.
+  function foamMesh(cx, cy, radius, amount) {
+    const divisions = 16, step = radius * 2 / divisions, points = [];
+    for (let row = 0; row <= divisions; row++) {
+      const line = [];
+      for (let column = 0; column <= divisions; column++) {
+        const x = cx-radius+column*step, y = cy-radius+row*step;
+        const dx = x-cx, dy = y-cy, distance = Math.hypot(dx,dy)/radius;
+        const falloff = distance < 1 ? Math.pow(1-distance*distance,2) : 0;
+        // The centre compresses; displaced foam gathers in a soft surrounding shoulder.
+        const radial = amount * falloff * (-.35*Math.exp(-distance*distance*10)
+          + .19*Math.exp(-Math.pow((distance-.55)/.23,2)));
+        line.push({x,y,u:x+dx*radial,v:y+dy*radial+radius*.105*amount*falloff});
+      }
+      points.push(line);
+    }
+    const triangle = (a,b,c) => {
+      const det=(b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y);
+      const aa=((b.u-a.u)*(c.y-a.y)-(c.u-a.u)*(b.y-a.y))/det;
+      const cc=((c.u-a.u)*(b.x-a.x)-(b.u-a.u)*(c.x-a.x))/det;
+      const bb=((b.v-a.v)*(c.y-a.y)-(c.v-a.v)*(b.y-a.y))/det;
+      const dd=((c.v-a.v)*(b.x-a.x)-(b.v-a.v)*(c.x-a.x))/det;
+      const mx=(a.u+b.u+c.u)/3, my=(a.v+b.v+c.v)/3;
+      ctx.save(); ctx.beginPath();
+      // Subpixel overlap hides antialias seams without a visible grid.
+      for (const [i,p] of [a,b,c].entries()) {
+        const dx=p.u-mx,dy=p.v-my,n=Math.hypot(dx,dy)||1;
+        const x=p.u+dx/n*.5, y=p.v+dy/n*.5;
+        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.closePath(); ctx.clip();
+      ctx.transform(aa,bb,cc,dd,a.u-aa*a.x-cc*a.y,a.v-bb*a.x-dd*a.y);
+      // Sample only this cell, including interpolation padding, not the full canvas.
+      const sx=Math.max(0,Math.min(a.x,b.x,c.x)-2),sy=Math.max(0,Math.min(a.y,b.y,c.y)-2);
+      const width=Math.min(snap.width-sx,step+4),height=Math.min(snap.height-sy,step+4);
+      if(width>0&&height>0)ctx.drawImage(snap,sx,sy,width,height,sx,sy,width,height);
+      ctx.restore();
+    };
+    for(let row=0;row<divisions;row++) for(let column=0;column<divisions;column++) {
+      const a=points[row][column],b=points[row][column+1],c=points[row+1][column],d=points[row+1][column+1];
+      triangle(a,b,c);triangle(b,d,c);
+    }
+  }
+  function dent(T) {
+    if (press.active) { dentX = press.x; dentY = press.y; }
+    const amt = Math.max(0, Math.min(1, k));
+    if (amt < .02 || !inside(...toLocal(dentX, dentY))) return;
+    if (snap.width !== cv.width || snap.height !== cv.height) { snap.width = cv.width; snap.height = cv.height; }
+    snapCtx.clearRect(0, 0, snap.width, snap.height); snapCtx.drawImage(cv, 0, 0);
+    const cx = dentX * DPR, cy = dentY * DPR, r = S * .7 * DPR, N = 28, depth = .38 * thinPress() * amt;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < N; i++) {
+      const rr = r * (1 - i / N), u = 1 - rr / r, e = u * u * (3 - 2 * u);
+      const sc = 1 - depth * e;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.clip();
+      ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
+      ctx.drawImage(snap, 0, 0);
+      ctx.restore();
+    }
+    // soft hollow shading, only on the toy; it fades faster than the foam rises so nothing lingers
+    ctx.setTransform(...T);
+    ctx.clip(shapePath);
+    const [lx, ly] = toLocal(dentX, dentY), a = Math.pow(amt, 1.6);
+    let g = ctx.createRadialGradient(lx + .03, ly + .05, 0, lx + .03, ly + .05, .42);
+    g.addColorStop(0, `rgba(70,35,55,${.26 * a})`); g.addColorStop(.55, `rgba(70,35,55,${.09 * a})`); g.addColorStop(1, 'rgba(70,35,55,0)');
+    ctx.fillStyle = g; ctx.fillRect(lx - .6, ly - .6, 1.2, 1.2);
+    ctx.restore();
+  }
+
+  function drawParticles(resting) {
+    for (const p of particles) {
+      if (p.life < 0) continue;
+      if (p.landed !== resting) continue;
+      const fade = p.life > 3 ? Math.max(0, 1 - (p.life - 3)) : 1;
+      if (fade <= 0) continue;
+      const fl = Math.cos(p.flip);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(S, S * Math.max(p.film ? .045 : .25, Math.abs(fl)));
+      ctx.globalAlpha = fade;
+      if (p.film) {
+        for (let layer = p.layers; layer >= 1; layer--) {
+          ctx.save(); ctx.translate(layer * .45 / S, -layer * .5 / S);
+          ctx.rotate(layer * .009);
+          ctx.fillStyle = 'rgba(249,244,233,.24)'; ctx.fill(p.path);
+          ctx.strokeStyle = 'rgba(170,151,127,.18)'; ctx.lineWidth = .22 / S; ctx.stroke(p.path);
+          ctx.restore();
+        }
+      } else {
+        ctx.save(); ctx.translate(0, 2.2 / S); ctx.fillStyle = rgb(col.waxEdge); ctx.fill(p.path); ctx.restore();
+      }
+      const face = fl >= 0
+        ? (p.shade > 0 ? mix(col.wax, WHITE, .25 * p.shade) : mix(col.wax, col.waxEdge, -p.shade * .8))
+        : col.under;
+      ctx.fillStyle = p.film ? 'rgba(249,245,235,.58)' : rgb(face); ctx.fill(p.path);
+      ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = (p.film ? .35 : 1) / S; ctx.lineJoin = 'round'; ctx.stroke(p.path);
+      ctx.globalAlpha = 1;
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dtMs = Math.min(50, now - last); last = now;
+    const dt = dtMs / 16.67;
+
+    // quick squash, slow foam-like rise
+    const seconds = dtMs / 1000;
+    if(press.active)extendGrip(Math.max(gripPressure,Math.min(1,(now-gripStarted)/650)));
+    if (press.active) k += (1 - k) * Math.min(1, .22 * dt);
+    else k += (0 - k) * Math.min(1, .045 * dt);
+
+    // play out the current squeeze's cracks, then its peeling
+    for (let n = 0; n < stepRate && crackQueue.length; n++) crackNext();
+    if (peelQueue.length) { // pieces start dropping the moment it cracks
+      peelAcc += dtMs / peelMs;
+      while (peelAcc >= 1 && peelQueue.length) { peelNext(); peelAcc -= 1; }
+    }
+
+    for (const f of flakes) {
+      if (f.peelAge !== undefined) f.peelAge += seconds;
+      if (f.alpha < 1) {
+        if (f.delay > 0) f.delay -= dtMs / 1000;
+        else f.alpha = Math.min(1, f.alpha + dtMs / 260);
+      }
+    }
+
+    for (const p of particles) {
+      p.life += dtMs / 1000;
+      if (p.life < 0) continue;
+      if (p.landed) continue;
+      p.vy += (p.film ? .22 : .36) * dt;
+      if (p.film) { p.vx *= Math.exp(-.018*dt); p.vy *= Math.exp(-.006*dt); }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.flip += p.vflip * dt;
+      if (p.y >= p.floor && p.vy > 0) {
+        if (now - lastLand > 40) { lastLand = now; crackSound(.2, 'land'); }
+        if (p.film || Math.abs(p.vy) < 2.2) { p.landed = true; p.y = p.floor; p.flip = Math.cos(p.flip) >= 0 ? 0 : Math.PI; }
+        else {
+          p.y = p.floor; p.vy *= -.3; p.vx *= .5; p.vr *= .5; p.vflip *= .4;
+
+        }
+      }
+    }
+    particles = particles.filter(p => p.life < 4 && p.x > -80 && p.x < W + 80);
+
+    if (W > 0) draw();
+    updateStats(false);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- doodle sky: the hand-drawn clouds and stars, shrunk and scattered at random ----------
+  const sky = document.getElementById('sky'), skyCtx = sky.getContext('2d');
+  // crop boxes of each doodle in sq/bg.webp [x0, y0, x1, y1]
+  const DOODLES = [[0, 44, 240, 220], [456, 84, 572, 224], [416, 304, 664, 580], [176, 468, 252, 588], [540, 724, 664, 860], [164, 744, 480, 912], [64, 936, 180, 1076], [520, 1108, 644, 1228], [32, 1172, 336, 1344], [408, 1376, 576, 1536], [16, 1428, 180, 1592], [28, 1716, 356, 1952], [508, 1860, 616, 1988]];
+  const skyImg = new Image();
+  let skyW = 0;
+  function drawSky(force) {
+    const w = innerWidth, h = innerHeight;
+    if (!force && Math.abs(w - skyW) < 2 && sky.height >= h) return; // keep the layout steady while a phone's toolbar slides
+    skyW = w;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    sky.width = Math.round(w * dpr); sky.height = Math.round(Math.max(h, sky.height / dpr || 0) * dpr);
+    skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    skyCtx.fillStyle = '#FAEDF8'; skyCtx.fillRect(0, 0, w, sky.height / dpr);
+    if (!skyImg.complete || !skyImg.naturalWidth) return;
+    const placed = [], want = Math.round(w * h / 11000);
+    for (let t = 0; t < want * 40 && placed.length < want; t++) {
+      const b = pick(DOODLES), sc = rand(.14, .26) * Math.min(1.4, Math.max(.9, w / 420));
+      const bw = (b[2] - b[0]) * sc, bh = (b[3] - b[1]) * sc;
+      const px = rand(-bw * .3, w - bw * .7), py = rand(-bh * .3, h - bh * .7);
+      if (placed.some(q => px < q[0] + q[2] + 14 && px + bw + 14 > q[0] && py < q[1] + q[3] + 14 && py + bh + 14 > q[1])) continue;
+      placed.push([px, py, bw, bh]);
+      skyCtx.save(); skyCtx.translate(px + bw / 2, py + bh / 2); skyCtx.rotate(rand(-.4, .4));
+      skyCtx.imageSmoothingEnabled=true;skyCtx.imageSmoothingQuality='high';skyCtx.filter='blur(0.65px)';
+      skyCtx.drawImage(skyImg, b[0], b[1], b[2] - b[0], b[3] - b[1], -bw / 2, -bh / 2, bw, bh);
+      skyCtx.restore();
+    }
+  }
+  skyImg.onload = () => drawSky(true);
+  skyImg.src = 'sq/bg.webp';
+  addEventListener('resize', () => drawSky(false));
+  drawSky(true);
+
+  resize();
+  setColor('ichigo');
+  setShape('round');
+  renderShapeChips();
+  recoat(false);
+  renderFortune();
+  // offline support for the home-screen app (https only, so the local preview is never cached)
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+  requestAnimationFrame(frame);
+  // swap in the photo squishies once their pictures have loaded
+  loadImages().then(() => {
+    const first = VISIBLE.find(s => s.make || IMGS[s.id]);
+    if (!first) return;
+    curShape = first.id;
+    renderShapeChips();
+    chooseShape(first.id);
+  });
+})();
+</script>
+
+</html>
