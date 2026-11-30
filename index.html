@@ -11,6 +11,16 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!-- Darumadrop One (SIL OFL 1.1, fonts/OFL.txt), bundled so it also works offline -->
 <link rel="stylesheet" href="fonts/darumadrop.css">
+<script>
+  // Google Analytics 4 — only on the published site, so local testing is never counted
+  if (location.hostname === 'tatamimu.github.io') {
+    const ga = document.createElement('script'); ga.async = true;
+    ga.src = 'https://www.googletagmanager.com/gtag/js?id=G-3VMS6W1V4X'; document.head.appendChild(ga);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments); };
+    gtag('js', new Date()); gtag('config', 'G-3VMS6W1V4X');
+  }
+</script>
 <style>
 /* Layout: one centered column on a pink doodle sky — title, shape picker, the cream stage, then actions, (hidden) stats and the fortune card.
    Single light look by design (from the Figma pass), so colours are set once here. */
@@ -138,6 +148,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .meter { height: 6px; border-radius: 6px; background: var(--track); overflow: hidden; margin-top: 4px; }
 .meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 
+/* small privacy link at the very bottom */
+.site-foot { text-align: center; margin: 28px 0 32px; font-family: var(--font-pop); font-size: 13px; }
+.site-foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+
 /* fortune */
 .fortune {
   display: flex; flex-direction: column; gap: 12px;
@@ -205,6 +219,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     </div>
   </section>
 
+  <footer class="site-foot"><a href="privacy.html">プライバシーについて</a></footer>
 </div>
 
 <script>
