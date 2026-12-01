@@ -1,6 +1,18 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>パキパキスクイーズ</title>
+<title>パキパキスクイーズ｜ろうをパキッとはがすWebあそび</title>
+<meta name="description" content="にぎるとろうがパキッと割れるスクイーズあそび。全部はがすと、きょうのうんせいがわかるよ。アプリなし・無料でスマホからすぐ遊べます。">
+<!-- share card for X / LINE etc. (image made in codex/work/icon-source/ogp-source.html) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="パキパキスクイーズ">
+<meta property="og:title" content="パキパキスクイーズ｜ろうをパキッとはがすWebあそび">
+<meta property="og:description" content="にぎるとろうがパキッと割れるスクイーズあそび。全部はがすと、きょうのうんせいがわかるよ。アプリなし・無料でスマホからすぐ遊べます。">
+<meta property="og:url" content="https://tatamimu.github.io/pakipaki-squeeze/">
+<meta property="og:image" content="https://tatamimu.github.io/pakipaki-squeeze/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FAEDF8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -168,6 +180,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .f-text { margin: 0; font-family: var(--font-pop); font-size: 14px; color: var(--ink); }
 .f-rank { font-family: var(--font-pop); font-size: 44px; line-height: 1.1; color: var(--accent); letter-spacing: .06em; }
 .f-msg { margin: 0; font-size: 14px; }
+.f-share { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 10px; background: var(--ink); color: #fff; border-color: transparent; padding: 10px 20px; }
+.f-share b { font-family: system-ui, sans-serif; font-size: 16px; }
 .f-lucky { margin: 0; font-family: var(--font-pop); font-size: 13px; color: var(--muted); }
 #fStart { background: var(--accent); color: #fff; border-color: transparent; padding: 12px 26px; }
 
@@ -219,6 +233,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <div id="fDone" hidden>
       <div class="f-rank" id="fRank"></div>
       <p class="f-msg" id="fMsg"></p>
+      <button id="fShare" class="f-share" type="button"><b aria-hidden="true">𝕏</b> けっかをシェア</button>
       <p class="f-lucky">またあした、うらないにきてね。</p>
     </div>
   </section>
@@ -1038,6 +1053,14 @@ function naturalCup(original){
     el('fortune').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   el('fStart').addEventListener('click', startFortune);
+  // share today's result on X: opens the post screen with the result and the page link (nothing is sent until the person posts)
+  el('fShare').addEventListener('click', () => {
+    const saved = store.get('fortune', null);
+    if (!saved) return;
+    const text = 'きょうのパキうらないは「' + saved.rank + '」でした！\n' + saved.msg + '\n#パキパキスクイーズ';
+    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent('https://tatamimu.github.io/pakipaki-squeeze/'), '_blank', 'noopener');
+    if (window.gtag) gtag('event', 'share', { method: 'X', content_type: 'fortune', item_id: saved.rank });
+  });
 
   // ---------- render ----------
   // inner shading that follows any outline: soft occlusion at the rim, light from top-left
