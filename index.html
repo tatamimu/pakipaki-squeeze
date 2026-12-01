@@ -1061,7 +1061,7 @@ function naturalCup(original){
     const saved = store.get('fortune', null);
     if (!saved) return;
     const text = 'きょうのパキうらないは「' + saved.rank + '」でした！\n' + saved.msg + '\n#パキパキスクイーズ';
-    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent('https://tatamimu.github.io/pakipaki-squeeze/'), '_blank', 'noopener');
+    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent('https://tatamimu.github.io/pakipaki-squeeze/?utm_source=x&utm_medium=share'), '_blank', 'noopener');
     if (window.gtag) gtag('event', 'share', { method: 'X', content_type: 'fortune', item_id: saved.rank });
   });
 
