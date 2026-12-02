@@ -185,6 +185,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .f-msg { margin: 0; font-size: 14px; }
 .f-share { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 10px; background: var(--ink); color: #fff; border-color: transparent; padding: 10px 20px; }
 .f-share b { font-family: system-ui, sans-serif; font-size: 16px; }
+.f-cardbox { margin: 4px 0 12px; }
+.f-cardbox img { display: block; width: 100%; max-width: 360px; margin: 0 auto 8px; border-radius: 12px; border: 1px solid rgba(63,59,74,.15); }
+.f-save { display: inline-block; margin: 0 0 6px; padding: 8px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-family: var(--font-pop); font-size: 14px; text-decoration: none; }
 .f-lucky { margin: 0; font-family: var(--font-pop); font-size: 13px; color: var(--muted); }
 #fStart { background: var(--accent); color: #fff; border-color: transparent; padding: 12px 26px; }
 
@@ -237,6 +240,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <div class="f-rank" id="fRank"></div>
       <p class="f-msg" id="fMsg"></p>
       <button id="fShare" class="f-share" type="button"><b aria-hidden="true">𝕏</b> けっかをシェア</button>
+      <div class="f-cardbox" id="fCardBox" hidden>
+        <img id="fCardImg" alt="きょうのうらないけっかのカード">
+        <a id="fCardSave" class="f-save" download="pakipaki-uranai.png">がぞうをほぞん</a>
+        <p class="f-lucky">がぞうをほぞんして、Xのとうこうにそえてね。</p>
+      </div>
       <p class="f-lucky">またあした、うらないにきてね。</p>
     </div>
   </section>
@@ -1016,6 +1024,88 @@ function naturalCup(original){
   };
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const fortune = { active: false };
+
+  // ---------- share card: a picture of today's result, drawn on the device ----------
+  // (the link preview on X is the same for every visitor, so the result picture is attached to the post instead)
+  const CARD_RANK_STYLE = { 'だいきち': ['#D0356F', 9, 3], 'ちゅうきち': ['#C2407E', 6, 3], 'しょうきち': ['#B04684', 4, 2], 'きち': ['#9B4D90', 3, 2], 'すえきち': ['#8A5A9C', 2, 1] };
+  const CARD_DOODLES = [[0,44,240,220],[456,84,572,224],[416,304,664,580],[176,468,252,588],[540,724,664,860],[164,744,480,912],[64,936,180,1076],[520,1108,644,1228],[32,1172,336,1344],[408,1376,576,1536],[16,1428,180,1592],[28,1716,356,1952],[508,1860,616,1988]];
+  const CARD_SHARDS = [[[-1,-.35],[.1,-.95],[1,-.1],[.55,.8],[-.55,.65]], [[-.9,-.5],[.5,-.9],[1,.2],[-.1,.9],[-.8,.4]], [[-1,-.1],[-.2,-.9],[.9,-.5],[.7,.6],[-.4,.85]]];
+  const loadImage = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  async function drawFortuneCard(rank, msg) {
+    const W = 1200, H = 630;
+    const FONT = '"Darumadrop One", "Hiragino Maru Gothic ProN", system-ui, sans-serif';
+    const [sky, macRaw] = await Promise.all([loadImage('sq/bg.webp'), loadImage('sq/il_macaron.png')]);
+    try { await document.fonts.load('80px "Darumadrop One"', rank + msg + 'きょうのパキうらない パキパキスクイーズ'); } catch (e) {}
+    const mac = reduceWrinkles(macRaw, 1);
+    let seed = 7; const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); };
+    const [col, nStars, nFlakes] = CARD_RANK_STYLE[rank] || CARD_RANK_STYLE['きち'];
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const toy = (x, im, cx, cy, size) => { const k = size / Math.max(im.width, im.height); x.drawImage(im, cx - im.width * k / 2, cy - im.height * k / 2, im.width * k, im.height * k); };
+    // pink sky with scattered doodles, like the site
+    g.fillStyle = '#FAEDF8'; g.fillRect(0, 0, W, H);
+    const placed = [];
+    for (let t = 0; t < 1840 && placed.length < 46; t++) {
+      const b = CARD_DOODLES[Math.floor(rnd(0, CARD_DOODLES.length))], sc = rnd(.2, .34);
+      const bw = (b[2] - b[0]) * sc, bh = (b[3] - b[1]) * sc, px = rnd(-bw * .3, W - bw * .7), py = rnd(-bh * .3, H - bh * .7);
+      if (placed.some(q => px < q[0] + q[2] + 14 && px + bw + 14 > q[0] && py < q[1] + q[3] + 14 && py + bh + 14 > q[1])) continue;
+      placed.push([px, py, bw, bh]);
+      g.save(); g.translate(px + bw / 2, py + bh / 2); g.rotate(rnd(-.4, .4)); g.imageSmoothingQuality = 'high';
+      g.drawImage(sky, b[0], b[1], b[2] - b[0], b[3] - b[1], -bw / 2, -bh / 2, bw, bh); g.restore();
+    }
+    const place = x => { x.translate(20, 110); x.scale(.9, .9); };
+    g.save(); place(g); toy(g, mac, 256, 290, 390); g.restore();
+    // milky wax over the macaron, peeled open, thin layers at the broken edge
+    const jag = (cx, cy, r, n, rough) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, rr = r * rnd(1 - rough, 1 + rough * .6); p.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * .62]); } return p; };
+    const poly = (x, p) => { x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
+    const wc = document.createElement('canvas'); wc.width = W; wc.height = H; const w = wc.getContext('2d'); place(w);
+    const base = w.createRadialGradient(170, 190, 10, 256, 290, 240); base.addColorStop(0, '#FFFEF9'); base.addColorStop(.6, '#F4F1EA'); base.addColorStop(1, '#DCD6D0');
+    w.globalAlpha = .9; w.fillStyle = base; w.fillRect(0, 40, 520, 500); w.globalAlpha = 1;
+    w.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 16; i++) { const x = rnd(80, 440), y = rnd(150, 430), r = rnd(25, 70), gr = w.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,' + rnd(.12, .3) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); w.fillStyle = gr; w.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    const peel = jag(318, 236, 150, 26, .22), chip = jag(140, 300, 40, 12, .35);
+    w.fillStyle = '#000'; for (const p of [peel, chip]) { poly(w, p); w.fill(); }
+    w.globalCompositeOperation = 'source-over';
+    for (const p of [peel, chip]) { poly(w, p); w.lineJoin = 'round'; w.strokeStyle = 'rgba(205,196,210,.95)'; w.lineWidth = 5; w.stroke(); w.strokeStyle = 'rgba(255,253,246,.9)'; w.lineWidth = 2; w.stroke(); }
+    w.strokeStyle = 'rgba(175,165,182,.75)'; w.lineWidth = 2;
+    for (let i = 0; i < 5; i++) { let [x, y] = peel[Math.floor(rnd(0, peel.length))]; const a = Math.atan2((y - 236) / .62, x - 318); w.beginPath(); w.moveTo(x, y); for (let k = 0; k < 3; k++) { x += Math.cos(a + rnd(-.5, .5)) * rnd(10, 20); y += Math.sin(a + rnd(-.5, .5)) * rnd(6, 12); w.lineTo(x, y); } w.stroke(); }
+    w.globalCompositeOperation = 'destination-in'; toy(w, mac, 256, 290, 390);
+    g.drawImage(wc, 0, 0);
+    // flakes and sparkles: the luckier the result, the more there are
+    g.save(); place(g);
+    [[118,100,48,-.3],[258,64,40,.5],[392,112,32,-.8]].slice(0, nFlakes).forEach(([x, y, r, rot], i) => {
+      const pts = CARD_SHARDS[i]; g.save(); g.translate(x, y); g.rotate(rot); g.beginPath(); pts.forEach(([a, b], k) => k ? g.lineTo(a * r, b * r) : g.moveTo(a * r, b * r)); g.closePath();
+      g.shadowColor = 'rgba(110,70,95,.28)'; g.shadowBlur = 14; g.shadowOffsetY = 7; g.fillStyle = '#FFFDF6'; g.fill(); g.shadowColor = 'transparent';
+      g.lineWidth = r * .07; g.strokeStyle = 'rgba(205,190,215,.75)'; g.stroke(); g.restore();
+    });
+    [[62,182,16],[452,58,14],[196,148,10],[420,300,12],[30,330,10],[300,20,12],[480,200,10],[100,40,9],[360,360,10]].slice(0, nStars).forEach(([x, y, r]) => {
+      g.save(); g.translate(x, y); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .3 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath();
+      g.fillStyle = '#fff'; g.shadowColor = 'rgba(230,150,190,.9)'; g.shadowBlur = 10; g.fill(); g.restore();
+    });
+    g.restore();
+    // text
+    const outlined = (t, x, y, size, fill, lw) => { g.save(); g.font = size + 'px ' + FONT; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = size * lw; g.strokeText(t, x, y); g.fillStyle = fill; g.fillText(t, x, y); g.restore(); };
+    g.font = '34px ' + FONT;
+    const pw = g.measureText('きょうのパキうらない').width + 34 * 1.6, ph = 34 * 1.8;
+    g.fillStyle = '#B04684'; g.beginPath(); g.roundRect(520, 110 - ph * .68, pw, ph, ph / 2); g.fill(); g.fillStyle = '#fff'; g.fillText('きょうのパキうらない', 520 + 34 * .8, 110);
+    let size = 190; g.font = size + 'px ' + FONT; while (g.measureText(rank).width > 640 && size > 100) { size -= 6; g.font = size + 'px ' + FONT; }
+    outlined(rank, 520, 300, size, col, .16);
+    let fs = 38; g.font = fs + 'px ' + FONT;
+    const wrap = t => { const lines = []; let cur = ''; for (const ch of t) { if (g.measureText(cur + ch).width > 620 && cur) { lines.push(cur); cur = ''; } cur += ch; if ('。、'.includes(ch) && g.measureText(cur).width > 620 * .55) { lines.push(cur); cur = ''; } } if (cur) lines.push(cur); return lines; };
+    let lines = wrap(msg); if (lines.length > 3) { fs = 32; g.font = fs + 'px ' + FONT; lines = wrap(msg); }
+    lines.slice(0, 3).forEach((l, i) => outlined(l, 524, 370 + i * (fs + 14), fs, '#3F3B4A', .3));
+    outlined('パキパキスクイーズ', 524, 572, 40, '#C2407E', .22);
+    return c;
+  }
+  // made ahead of time so the share button can hand it over right away (phones only allow sharing straight after a tap)
+  const cardCache = { key: '', promise: null };
+  function getFortuneCard(saved) {
+    const key = saved.rank + '|' + saved.msg;
+    if (cardCache.key !== key) {
+      cardCache.key = key;
+      cardCache.promise = drawFortuneCard(saved.rank, saved.msg).then(c => new Promise((res, rej) => c.toBlob(b => b ? res({ file: new File([b], 'pakipaki-uranai.png', { type: 'image/png' }), url: URL.createObjectURL(b) }) : rej(new Error('blob')), 'image/png'))).catch(() => null);
+    }
+    return cardCache.promise;
+  }
   function renderFortune() {
     const d = new Date();
     el('fDate').textContent = `${d.getMonth() + 1}がつ${d.getDate()}にち`;
@@ -1028,6 +1118,7 @@ function naturalCup(original){
     if (done) {
       el('fRank').textContent = saved.rank;
       el('fMsg').textContent = saved.msg;
+      getFortuneCard(saved);
     }
   }
   // the result is printed on the squishy itself and shows through as the wax comes off
@@ -1057,11 +1148,26 @@ function naturalCup(original){
   }
   el('fStart').addEventListener('click', startFortune);
   // share today's result on X: opens the post screen with the result and the page link (nothing is sent until the person posts)
-  el('fShare').addEventListener('click', () => {
+  el('fShare').addEventListener('click', async () => {
     const saved = store.get('fortune', null);
     if (!saved) return;
+    const link = 'https://tatamimu.github.io/pakipaki-squeeze/?utm_source=x&utm_medium=share';
     const text = 'きょうのパキうらないは「' + saved.rank + '」でした！\n' + saved.msg + '\n#パキパキスクイーズ';
-    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent('https://tatamimu.github.io/pakipaki-squeeze/?utm_source=x&utm_medium=share'), '_blank', 'noopener');
+    // phones: the share sheet with the result picture attached. Other devices: the post screen, plus the picture to save and attach.
+    const card = await getFortuneCard(saved);
+    const phone = window.matchMedia && matchMedia('(pointer: coarse)').matches && navigator.canShare;
+    if (card && phone && navigator.canShare({ files: [card.file] })) {
+      try {
+        await navigator.share({ files: [card.file], text: text + '\n' + link });
+        if (window.gtag) gtag('event', 'share', { method: 'native', content_type: 'fortune', item_id: saved.rank });
+        return;
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    if (card) {
+      el('fCardImg').src = card.url; el('fCardSave').href = card.url;
+      el('fCardBox').hidden = false;
+    }
+    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(link), '_blank', 'noopener');
     if (window.gtag) gtag('event', 'share', { method: 'X', content_type: 'fortune', item_id: saved.rank });
   });
 
