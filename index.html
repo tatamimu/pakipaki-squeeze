@@ -1,19 +1,19 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>パキパキスクイーズ｜ろうをパキッとはがすWebあそび</title>
-<meta name="description" content="にぎるとろうがパキッと割れるスクイーズあそび。全部はがすと、きょうのうんせいがわかるよ。アプリなし・無料でスマホからすぐ遊べます。">
+<meta name="description" content="にぎるとろうがパキッと割れるスクイーズあそび。まんなかをはがすと、きょうのうんせいがわかるよ。アプリなし・無料でスマホからすぐ遊べます。">
 <!-- share card for X / LINE etc. (image made in codex/work/icon-source/ogp-source.html) -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="パキパキスクイーズ">
 <meta property="og:title" content="パキパキスクイーズ｜ろうをパキッとはがすWebあそび">
-<meta property="og:description" content="にぎるとろうがパキッと割れるスクイーズあそび。全部はがすと、きょうのうんせいがわかるよ。アプリなし・無料でスマホからすぐ遊べます。">
+<meta property="og:description" content="にぎるとろうがパキッと割れるスクイーズあそび。まんなかをはがすと、きょうのうんせいがわかるよ。アプリなし・無料でスマホからすぐ遊べます。">
 <meta property="og:image" content="https://tatamimu.github.io/pakipaki-squeeze/ogp.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="パキパキスクイーズ｜ろうをパキッとはがすWebあそび">
-<meta name="twitter:description" content="にぎるとろうがパキッと割れるスクイーズあそび。全部はがすと、きょうのうんせいがわかるよ。アプリなし・無料でスマホからすぐ遊べます。">
+<meta name="twitter:description" content="にぎるとろうがパキッと割れるスクイーズあそび。まんなかをはがすと、きょうのうんせいがわかるよ。アプリなし・無料でスマホからすぐ遊べます。">
 <meta name="twitter:image" content="https://tatamimu.github.io/pakipaki-squeeze/ogp.png">
 <meta name="twitter:image:alt" content="ろうでコーティングされたマカロンが割れて、むらさきの生地がのぞいているイラストと「パキパキスクイーズ」の文字">
 <meta name="theme-color" content="#FAEDF8">
@@ -21,6 +21,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="パキパキ">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.pakiInstall=e});</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -191,6 +192,19 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .f-lucky { margin: 0; font-family: var(--font-pop); font-size: 13px; color: var(--muted); }
 #fStart { background: var(--accent); color: #fff; border-color: transparent; padding: 12px 26px; }
 
+
+#play3d {position:absolute;inset:0}
+#play3d canvas {width:100%;height:100%;touch-action:none}
+#play3d #home {position:absolute;right:10px;top:10px;font-size:12px;padding:6px 10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.stage:has(#toast:not([hidden])) #home{visibility:hidden}
+.rotate-note {position:absolute;left:13px;top:16px;color:var(--ink);font:clamp(12px,3.4vw,14px) var(--font-pop);pointer-events:none}
+.stage:has(#toast:not([hidden])) .rotate-note{visibility:hidden}
+#installApp{display:flex;gap:7px;align-items:center;justify-content:center;align-self:center;background:var(--panel);border-color:var(--line);font-size:14px;padding:10px 20px}
+#installHelp{border:2px solid var(--line);border-radius:24px;max-width:min(88%,370px);padding:23px;background:var(--panel);color:var(--ink);font:16px/1.65 var(--font-pop);text-align:center}
+#installHelp::backdrop{background:#382d4666}
+#installHelp h2{margin:0;font-size:20px}#installHelp p{white-space:pre-line;text-align:left}
+@media(display-mode:standalone){#installApp{display:none}}
+@media(max-width:350px){#play3d #home{font-size:11px;right:5px;padding:6px}.rotate-note{left:8px;font-size:11px}}
 </style>
 
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -213,6 +227,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   <div class="stage">
     <canvas id="stage" tabindex="0" aria-label="スクイーズ。おすと、ろうのコーティングがわれます。スペースキーでもにぎれます。"></canvas>
+    <div id="play3d" hidden><canvas tabindex="0" aria-label="おすとにぎる、なぞると回転。スペースキーでもにぎれます"></canvas>
+      <span class="rotate-note">↔ なぞってまわせるよ</span><button id="home" type="button">↺ 角度をもどす</button>
+      <div hidden><input type="range" min="65" max="180" value="100"><select></select><button id="prev"></button><button id="next"></button><button id="plus"></button><button id="minus"></button><button id="sound"></button><button id="refill"></button><span id="tip"></span><span id="progress"></span></div>
+    </div>
     <div class="hint" id="hint">ぎゅっとおしてみて</div>
     <div class="toast" id="toast" hidden></div>
     <div class="done" id="done" hidden><span>つるつるになった</span><button id="recoat2" type="button">ぬりなおす</button></div>
@@ -232,7 +250,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <section class="fortune" id="fortune" aria-live="polite">
     <div class="row"><h2>きょうのパキうらない</h2><span class="date" id="fDate"></span></div>
     <div id="fIdle">
-      <p class="f-text">きょうのうんせいがわかるよ</p>
+      <p class="f-text">まんなかのろうをはがして、きょうのうんせいをみよう！</p>
       <button id="fStart" type="button">うらないスクイーズをはじめる</button>
     </div>
     <p class="f-text" id="fActive" hidden></p>
@@ -249,9 +267,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     </div>
   </section>
 
+  <button id="installApp" type="button"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11 12 3l9 8v10H3Z M12 11v6m-3-3h6"/></svg>ホーム画面に追加</button>
+  <dialog id="installHelp" aria-labelledby="installTitle"><h2 id="installTitle">ホーム画面に追加</h2><p id="steps"></p><form method="dialog"><button>とじる</button></form></dialog>
   <footer class="site-foot"><a href="privacy.html">プライバシーについて</a></footer>
 </div>
 
+<script src="play3d.js"></script>
 <script>
 (() => {
   const SQUEEZES = 15; // squeezes until the wax is fully off
@@ -380,6 +401,29 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   ];
   // only the illustration set is offered
   const VISIBLE = SHAPES.filter(s => s.set === 'illust');
+  const toyIndex = new Map(VISIBLE.map((s,i)=>[s.id,i+3]));
+  toyIndex.set('bear',0);toyIndex.set('soda',1);
+  let game=null, in3D=false;
+  function showStage(active){
+    in3D=active;
+    el('play3d').hidden=!active;
+    cv.style.visibility=active?'hidden':'visible';
+    cv.tabIndex=active?-1:0;
+    if(!active&&game)game.hide();
+  }
+  function progress3D(count,uncovered=false){
+    if(!in3D)return;
+    el('done').hidden=count<12;
+    hint.textContent='まわして、うらがわもパキパキ！';
+ if(fortune.active){
+   squeezeNo=count;
+   if(uncovered){onSmooth();hint.style.opacity='0'}
+   else renderFortune();
+ }
+    hint.style.opacity=count?'0':'1';
+    el('sPaki').innerHTML=count+'<small>/12</small>';
+    el('mPaki').style.width=count/12*100+'%';
+  }
 
 // Procedural matte squishies. No image assets or random surface pores.
 function makeSoftToy(id) {
@@ -490,7 +534,7 @@ function naturalCup(original){
 
   const IMGS = {};
   function loadImages() {
-    return Promise.all(VISIBLE.filter(s => s.img).map(s => new Promise(res => {
+    return Promise.all(VISIBLE.filter(s => s.img && (!game || s.stamp)).map(s => new Promise(res => {
       const im = new Image();
       // share of the original fine wrinkles removed per toy (2026-10-06: popsicle/milk/bread 60%; macaron 60% less than its earlier 10% cut)
       const WRINKLE_CUT = { i_wholecake: .1, i_macaron: .64, i_popsicle: .6, i_milk: .6, i_bread: .6 };
@@ -701,6 +745,7 @@ function naturalCup(original){
   let audioWasHidden = false;
   document.addEventListener('visibilitychange', () => { if (document.hidden) audioWasHidden = true; });
   function unlockAudio() {
+    if(in3D)return;
     if (muted) return;
     if (actx && !audioWasHidden && actx.state === 'running') return;
     if (actx && (audioWasHidden || actx.state === 'interrupted' || actx.state === 'closed')) { try { actx.close(); } catch (e) {} actx = null; }
@@ -835,11 +880,12 @@ function naturalCup(original){
     const order = available.map(f => [f, f === hit ? -1 : Math.hypot(f.cx - lx, f.cy - ly) * rand(.85, 1.15)])
       .sort((a, b) => a[1] - b[1]).map(a => a[0]);
     gripOrder=order;gripBase=P;gripMax=Math.min(available.length,cap,Math.ceil(N/10));gripScheduled=P;gripStrength=0;
-    peelQueue.push(...order.slice(0,P));
+    peelQueue.push(...order.slice(0,squeezeNo>=SQUEEZES?order.length:P));
     // a ring of cracks around the hole stays behind
     crackQueue.push(...order.slice(0, P + Math.ceil(P * .3) + 3));
     stepRate = Math.max(1, Math.ceil(crackQueue.length / 4));
     peelMs = Math.min(squeezeNo >= SQUEEZES ? 1100 : 750, 300 + P * 6) / Math.max(1,P);
+    if(squeezeNo>=SQUEEZES)peelMs=Math.min(peelMs,300/Math.max(1,peelQueue.length));
     peelAcc = .4;
     for (const f of crackQueue) if (f.state === 1) f.cracks = Math.min(3, f.cracks + 1);
     buzz();
@@ -869,6 +915,11 @@ function naturalCup(original){
     }
 
     for (const piece of group) piece.peelAge = .18;
+    if(fortune.active&&!in3D){
+      const mid=shape.stamp||{x:0,y:0};
+      const center=flakes.filter(f=>Math.abs(f.cx-mid.x)<.45&&Math.abs(f.cy-mid.y)<.15);
+      if(center.length&&center.every(f=>f.state===2))onSmooth()
+    }
     spawnChunk(group, pressLX, pressLY);
     throttledSound(Math.min(1.3, .8 + group.length * .1), 'pop');
     if (flakes.every(o => o.state === 2)) finishSmooth();
@@ -876,7 +927,7 @@ function naturalCup(original){
 
   function finishSmooth() {
     smooth = true; peelQueue = []; crackQueue = [];
-    setTimeout(onSmooth, 350);
+    setTimeout(()=>{if(!in3D&&smooth)onSmooth()}, 350);
   }
 
   function spawnChunk(group, lx, ly) {
@@ -953,7 +1004,15 @@ function naturalCup(original){
       .map(([label, list]) => `<div class="chip-set">${label ? `<span class="set-label">${label}</span>` : ''}<div class="chips">${list.map(chip).join('')}</div></div>`).join('');
     shapesBox.classList.toggle('random', mode === 'random');
   }
-  function chooseShape(id) {
+  function chooseShape(id,reading=false) {
+    if(game&&toyIndex.has(id)){
+      if(fortune.active){fortune.active=false;renderFortune()}
+      curShape=id;
+      showStage(true);game.choose(toyIndex.get(id),reading?fortune.rank:"");game.resize();
+      const radio=el('sh-'+id);if(radio)radio.checked=true;
+      return;
+    }
+    showStage(false);
     setShape(id);
     if (shape.img) setImageColors(shape.avg);
     const r = el('sh-' + id); if (r) r.checked = true;
@@ -975,12 +1034,17 @@ function naturalCup(original){
     setMode(e.target.value);
     if (mode === 'random') randomize();
   }));
-  const next = () => mode === 'random' ? randomize() : recoat(true);
+  const next = () => {
+    if(mode==='random')randomize();
+    else if(in3D)chooseShape(curShape);
+    else if(game&&toyIndex.has(curShape))chooseShape(curShape);
+    else recoat(true);
+  };
   el('recoat').addEventListener('click', next);
   el('recoat2').addEventListener('click', next);
   const muteBtn = el('mute');
   muteBtn.addEventListener('click', () => {
-    muted = !muted;
+    muted = !muted;if(game)game.mute(muted);
     muteBtn.setAttribute('aria-pressed', String(muted));
     muteBtn.textContent = muted ? 'おと：オフ' : 'おと：オン';
     if (!muted) initAudio();
@@ -1024,6 +1088,20 @@ function naturalCup(original){
   };
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const fortune = { active: false };
+  const install=el('installApp');
+  install.hidden=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  window.addEventListener('appinstalled',()=>{install.hidden=true;window.pakiInstall=null});
+  install.onclick=async()=>{
+    const promptEvent=window.pakiInstall;
+    if(promptEvent){
+      window.pakiInstall=null;
+      try{await promptEvent.prompt();await promptEvent.userChoice;return}catch{}
+    }
+    const apple=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    const android=/Android/.test(navigator.userAgent);
+    el('steps').textContent=(location.protocol==='file:'?'公開サイトをブラウザで開いてください。\n':'')+(apple?'Safariで「共有」をタップして、「ホーム画面に追加」→「追加」を選んでね。':android?'Chromeで右上の「︙」をタップして、「ホーム画面に追加」または「アプリをインストール」を選んでね。':'ChromeやEdgeのアドレスバーにあるインストールアイコンから追加できます。スマホではSafariかChromeでこのページを開いてね。');
+    el('installHelp').showModal()
+  };
 
   // ---------- share card: a picture of today's result, drawn on the device ----------
   // (the link preview on X is the same for every visitor, so the result picture is attached to the post instead)
@@ -1114,7 +1192,8 @@ function naturalCup(original){
     el('fIdle').hidden = done || fortune.active;
     el('fActive').hidden = !fortune.active;
     el('fDone').hidden = !done;
-    if (fortune.active) el('fActive').textContent = squeezeNo === 0 ? 'スクイーズをにぎってスタート。10〜15かいにぎるとうんせいがわかるよ。' : 'うらないちゅう… ろうをはがしてね';
+    if(fortune.active&&in3D)el('fActive').textContent='まんなかのろうをはがすと、うんせいがみえるよ！';
+    else if (fortune.active) el('fActive').textContent = squeezeNo === 0 ? 'スクイーズをにぎってスタート。10〜15かいにぎるとうんせいがわかるよ。' : 'うらないちゅう… ろうをはがしてね';
     if (done) {
       el('fRank').textContent = saved.rank;
       el('fMsg').textContent = saved.msg;
@@ -1123,19 +1202,26 @@ function naturalCup(original){
   }
   // the result is printed on the squishy itself and shows through as the wax comes off
   function startFortune() {
+    if(fortune.active||store.get('fortune',{})?.date===today())return;
     let r = Math.random() * RANKS.reduce((s, x) => s + x[1], 0), rank = RANKS[0][0];
     for (const [name, w] of RANKS) { if ((r -= w) < 0) { rank = name; break; } }
     setMode('pick');
     // printed on the plain top of the macaron; falls back to the drawn round squishy
     const previous=store.get('fortuneShape','i_bread');
-    const next=previous==='i_macaron'?'i_bread':'i_macaron';
-    if (IMGS[next]) { chooseShape(next);store.set('fortuneShape',next); }
+    const pending=store.get('reading',null);
+    const resume=pending&&pending.date===today()&&RANKS.some(([r])=>r===pending.rank)&&['i_bread','i_macaron'].includes(pending.id);
+    const next=resume?pending.id:(previous==='i_macaron'?'i_bread':'i_macaron');
+    if(resume)rank=pending.rank;
+    store.set('reading',{date:today(),rank,id:next});
+    fortune.rank=rank;
+    if (game||IMGS[next]) { chooseShape(next,true);store.set('fortuneShape',next); }
     else { setColor('ichigo'); chooseShape('round'); }
-    fortune.active = true;
+    fortune.active = true;squeezeNo=0;
     fortune.rank = rank;
     stamp = rank;
     renderFortune();
-    hint.textContent = 'うらないスクイーズをにぎってね'; hint.style.opacity = '1';
+    if(in3D)el('play3d').scrollIntoView({behavior:'smooth',block:'center'});
+    hint.textContent = in3D?'まんなかをおしてみて':'うらないスクイーズをにぎってね'; hint.style.opacity = '1';
   }
   function onSmooth() {
     if (!fortune.active) return;
@@ -1144,7 +1230,8 @@ function naturalCup(original){
     store.set('fortune', { date: today(), rank, msg: pick(MESSAGES[rank]) });
     renderFortune();
     showToast('きょうのうんせいは「' + rank + '」');
-    el('fortune').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if(!in3D)el('fortune').scrollIntoView({behavior:'smooth',block:'nearest'});
+    else {const rankAtEnd=rank;setTimeout(()=>{if(in3D&&!fortune.active&&fortune.rank===rankAtEnd&&!el('done').hidden)el('fortune').scrollIntoView({behavior:'smooth',block:'nearest'})},1650)}
   }
   el('fStart').addEventListener('click', startFortune);
   // share today's result on X: opens the post screen with the result and the page link (nothing is sent until the person posts)
@@ -1480,6 +1567,7 @@ function naturalCup(original){
   // ---------- loop ----------
   let last = performance.now();
   function frame(now) {
+    if(in3D){last=now;requestAnimationFrame(frame);return}
     const dtMs = Math.min(50, now - last); last = now;
     const dt = dtMs / 16.67;
 
@@ -1572,7 +1660,18 @@ function naturalCup(original){
   }
   requestAnimationFrame(frame);
   // swap in the photo squishies once their pictures have loaded
+  try {
+    game=window.mountSquishy(el('play3d'),progress3D);
+  } catch(e){ console.warn('3Dを開始できないため2Dで表示します',e); }
+  if(game) {
+    VISIBLE.unshift({id:'soda',name:'とうめいソーダ'});VISIBLE.push({id:'bear',name:'くまのカップ'});
+    document.querySelector('.tagline').textContent='なぞってくるくる！ すきなところをおしてパキッ！';
+ chooseShape(VISIBLE[0].id);renderShapeChips();
+  }
+  el('fStart').disabled=!game;
   loadImages().then(() => {
+    el('fStart').disabled=false;
+    if(game)return;
     const first = VISIBLE.find(s => s.make || IMGS[s.id]);
     if (!first) return;
     curShape = first.id;
