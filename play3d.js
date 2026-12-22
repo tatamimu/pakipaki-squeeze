@@ -389,9 +389,12 @@ function audio(){
 }
 let brightClips,previous=-1;
 function pickSound(){
- const p=Math.random(),hi=toy?.55:.70;
- if(p<hi)previous=Math.random()<.5?0:3;
- else previous=previous!==2&&p>1-(toy?.21:.13)?2:1;
+ const p=Math.random(),cupMode=toy===0;
+ // 0 original high snap, 1 classic crack, 2 low, 3 short dry snap
+ if(p<(cupMode ? .90 : .80))previous=0;
+ else if(p<(cupMode ? .94 : .88))previous=3;
+ else if(previous!==2&&p>=(cupMode ? .98 : .95))previous=2;
+ else previous=1;
  return previous
 }
 function play(){
